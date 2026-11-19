@@ -2,13 +2,11 @@ import base64
 import json
 from datetime import date
 
-from openai import OpenAI
+from openai import APIError, OpenAI
 from pydantic import ValidationError
 
 from app.config import settings
 from app.schemas import CATEGORIES, ExpenseExtract, Suggestions
-
-MODEL = "gpt-4o-mini"
 
 EXTRACTION_PROMPT = f"""És um assistente que extrai dados de despesas em português europeu.
 Devolve SOMENTE um objeto JSON com as chaves:
@@ -21,7 +19,7 @@ Regras: nunca inventes valores; se um dado não existir, usa null.
 Se a categoria não encaixar, usa "Outros". Não incluas IBAN, NIF nem outros dados pessoais."""
 
 SUGGESTIONS_PROMPT = """És um consultor de poupança pessoal em português europeu.
-Recebes os totais de gastos por categoria dos últimos 30 dias (em euros).
+Recebes os totais de gastos por categoria e, se disponível, o resumo financeiro completo.
 Devolve SOMENTE um objeto JSON com a chave "sugestoes": uma lista de no máximo 3 frases curtas.
 Não dês conselhos de investimento."""
 
@@ -37,18 +35,22 @@ def _get_client() -> OpenAI:
     # Criado só quando é preciso, para os testes não exigirem chave real
     global _client
     if _client is None:
-        _client = OpenAI(api_key=settings.openai_api_key)
+        _client = OpenAI(api_key=settings.groq_api_key, base_url=settings.llm_base_url)
     return _client
 
 
 def _chat_json(messages: list[dict], temperature: float) -> dict:
-    """Chamada à API com saída JSON forçada. Ponto único de contacto com a OpenAI."""
-    response = _get_client().chat.completions.create(
-        model=MODEL,
-        messages=messages,
-        temperature=temperature,
-        response_format={"type": "json_object"},
-    )
+    """Chamada à API com saída JSON forçada. Ponto único de contacto com a IA."""
+    try:
+        response = _get_client().chat.completions.create(
+            model=settings.llm_model,
+            messages=messages,
+            temperature=temperature,
+            response_format={"type": "json_object"},
+        )
+    except APIError as exc:
+        # Quota esgotada, modelo indisponível, chave inválida, etc.
+        raise AIExtractionError("O serviço de IA não respondeu. Tenta novamente daqui a pouco.") from exc
     try:
         return json.loads(response.choices[0].message.content or "{}")
     except json.JSONDecodeError as exc:
@@ -65,6 +67,10 @@ def _to_expense(data: dict) -> ExpenseExtract:
     if extracted.amount is None:
         # Sem valor não há despesa; nunca inventamos um montante
         raise AIExtractionError("Valor em falta")
+    if extracted.currency.upper() != "EUR":
+        # A app só trabalha em euros; outras moedas não são somadas aos totais
+        raise AIExtractionError("Só são aceites despesas em euros")
+    extracted.currency = "EUR"
     if not extracted.merchant:
         extracted.merchant = "Desconhecido"
     if extracted.expense_date is None:
@@ -97,16 +103,111 @@ def extract_from_image(data: bytes, mime_type: str) -> ExpenseExtract:
     return _to_expense(_chat_json(messages, temperature=0))
 
 
-def generate_suggestions(totais: dict[str, float]) -> list[str]:
-    if not totais:
-        return []
+def _fallback_suggestions(
+    totais: dict[str, float],
+    resumo_financeiro: dict | None = None
+) -> list[str]:
+    """Sugestões baseadas em regras quando a IA não está disponível."""
+    if not totais and not resumo_financeiro:
+        return [
+            "Começa a registar as tuas despesas para obteres sugestões personalizadas.",
+            "Usa a câmara para fotografar talões ou escreve o gasto em texto.",
+        ]
+
+    sugestoes = []
+    total_geral = sum(totais.values()) if totais else 0
+    cat_maior = max(totais.items(), key=lambda x: x[1]) if totais else None
+
+    # Regras baseadas em despesas
+    if cat_maior and total_geral > 0 and cat_maior[1] / total_geral > 0.5:
+        sugestoes.append(f"A categoria «{cat_maior[0]}» representa mais de metade dos gastos. Tenta reduzi-la.")
+
+    if "Alimentação" in totais and total_geral > 0 and totais["Alimentação"] / total_geral > 0.3:
+        sugestoes.append("Planeia as refeições semanalmente e compra marcas próprias para poupar em alimentação.")
+
+    if "Transporte" in totais and total_geral > 0 and totais["Transporte"] / total_geral > 0.2:
+        sugestoes.append("Considera transportes públicos ou partilha de boleia para reduzir custos de transporte.")
+
+    if "Lazer" in totais and total_geral > 0 and totais["Lazer"] / total_geral > 0.15:
+        sugestoes.append("Define um orçamento mensal para lazer e procura alternativas gratuitas.")
+
+    # Regras baseadas em resumo financeiro (rendimentos + contas + despesas fixas)
+    if resumo_financeiro:
+        taxa = resumo_financeiro.get("taxa_poupanca", 0)
+        patrimonio = resumo_financeiro.get("patrimonio_liquido", 0)
+        total_ativos = resumo_financeiro.get("total_ativos", 0)
+        total_passivos = resumo_financeiro.get("total_passivos", 0)
+        encargos_fixos_mensal = resumo_financeiro.get("encargos_fixos_mensal", 0)
+        ratio_fixos_rendimento = resumo_financeiro.get("ratio_fixos_rendimento", 0)
+        despesas_variaveis = resumo_financeiro.get("despesas_variaveis", 0)
+        total_rendimento = resumo_financeiro.get("total_rendimento", 0)
+
+        if taxa < 10:
+            sugestoes.append(f"Taxa de poupança muito baixa ({taxa:.1f}%). Tenta reduzir despesas variáveis.")
+        elif taxa < 20:
+            sugestoes.append(f"Taxa de poupança aceitável ({taxa:.1f}%). Objetivo: 20%.")
+        elif taxa > 30:
+            sugestoes.append(f"Excelente taxa de poupança ({taxa:.1f}%). Considera investir o excedente.")
+
+        if patrimonio < 0:
+            sugestoes.append("Património líquido negativo. Prioriza liquidar dívidas.")
+
+        if total_ativos > 0 and total_passivos > 0:
+            ratio = (total_passivos / total_ativos) * 100
+            status = "saudável" if ratio < 50 else "elevado"
+            sugestoes.append(f"Rácio dívida/ativos: {ratio:.1f}%. Situação {status} (ideal < 50%).")
+
+        # Regras baseadas em despesas fixas
+        if total_rendimento > 0 and encargos_fixos_mensal > 0:
+            if ratio_fixos_rendimento > 0.7:
+                sugestoes.append(f"Encargos fixos ({ratio_fixos_rendimento:.0%} do rendimento) muito elevados. Revê contratos e subscrições.")
+            elif ratio_fixos_rendimento > 0.5:
+                sugestoes.append(f"Encargos fixos representam {ratio_fixos_rendimento:.0%} do rendimento. Tenta negociar valores.")
+
+        if despesas_variaveis > 0 and total_geral > 0:
+            ratio_variaveis = despesas_variaveis / total_geral
+            if ratio_variaveis > 0.6:
+                sugestoes.append("Despesas variáveis dominam o orçamento. Regista diariamente para controlar melhor.")
+
+    if not sugestoes:
+        sugestoes = [
+            "Regista as despesas diariamente para não esquecer nenhum gasto.",
+            "Reveja os gastos no final de cada semana para identificar excessos.",
+            "Usa a opção de foto para registar talões rapidamente.",
+        ]
+
+    return sugestoes[:3]
+
+
+def generate_suggestions(
+    summary: dict[str, float],
+    periodo: str = "mensal",
+    resumo_financeiro: dict | None = None
+) -> list[str]:
+    if not summary and not resumo_financeiro:
+        return _fallback_suggestions(summary, resumo_financeiro)
+
+    # Construir prompt com contexto financeiro se disponível
+    if resumo_financeiro:
+        user_content = {
+            "despesas_por_categoria": summary,
+            "periodo": periodo,
+            "resumo_financeiro": resumo_financeiro,
+        }
+    else:
+        user_content = summary
+
     messages = [
         {"role": "system", "content": SUGGESTIONS_PROMPT},
-        {"role": "user", "content": json.dumps(totais, ensure_ascii=False)},
+        {"role": "user", "content": json.dumps(user_content, ensure_ascii=False, default=str)},
     ]
-    data = _chat_json(messages, temperature=0.4)
+    try:
+        data = _chat_json(messages, temperature=0.4)
+    except AIExtractionError:
+        # IA indisponível: usar sugestões baseadas em regras
+        return _fallback_suggestions(summary, resumo_financeiro)
     try:
         return Suggestions.model_validate(data).sugestoes[:3]
     except ValidationError:
-        # Sugestões são um extra: se falharem, o resumo continua a funcionar
-        return []
+        # Sugestões são um extra: se falharem, usar fallback
+        return _fallback_suggestions(summary, resumo_financeiro)

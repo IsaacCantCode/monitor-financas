@@ -1,0 +1,307 @@
+# =============================================================================
+# MONITOR-FINANCAS - Complete Project Specification
+# Personal Finance Monitoring Application
+# =============================================================================
+# Generated: 2026-11-19
+# Purpose: Context for another model to understand the full project state
+# =============================================================================
+
+project:
+  name: "monitor-financas"
+  description: "Monitor Inteligente de Finanças Pessoais - Personal finance tracking with AI assistance"
+  version: "0.1.0"
+  language: "Portuguese (pt-PT)"
+  currency: "EUR"
+
+architecture:
+  backend:
+    framework: "FastAPI"
+    python_version: "3.13"
+    orm: "SQLAlchemy 2.0"
+    validation: "Pydantic v2"
+    settings: "pydantic-settings"
+    database: "PostgreSQL (Homebrew)"
+    migrations: "SQL files (manual)"
+    auth: "A implementar na Fase 1 (atualmente sem auth)"
+    ai_provider: "Groq (openai/gpt-oss-120b) via OpenAI-compatible endpoint"
+    ai_tools:
+      - list_expenses
+      - get_summary
+      - create_expense
+      - delete_expense
+    ai_fallback: "Rule-based suggestions when quota exceeded"
+    cors: "Configured via CORS_ORIGINS env var"
+    port: 8000
+
+  frontend:
+    framework: "Next.js 16 (App Router)"
+    language: "TypeScript"
+    styling: "Tailwind CSS"
+    charts: "Recharts"
+    port: 3000/3001
+    responsive: "Mobile-first (sm:640px, md:768px, lg:1024px)"
+
+database:
+  tables:
+    - name: "expenses"
+      description: "Individual expense records"
+      columns:
+        - id: UUID (PK)
+        - merchant: VARCHAR
+        - amount: DECIMAL(10,2)
+        - currency: CHAR(3) CHECK (EUR)
+        - expense_date: DATE
+        - category: VARCHAR (Alimentação, Transporte, Saúde, Lazer, Casa, Compras, Outros)
+        - source: VARCHAR (foto, texto, chat, extrato)
+        - created_at: TIMESTAMPTZ
+
+    - name: "incomes"
+      description: "Income sources"
+      columns:
+        - id: UUID (PK)
+        - source: VARCHAR
+        - amount: DECIMAL(10,2)
+        - currency: CHAR(3) CHECK (EUR)
+        - frequency: VARCHAR (mensal, anual, pontual)
+        - income_date: DATE
+        - category: VARCHAR (Salário, Freelance, Investimentos, Rendas, Outros)
+        - notes: TEXT
+        - created_at: TIMESTAMPTZ
+
+    - name: "accounts"
+      description: "Bank accounts / savings / investments / credit"
+      columns:
+        - id: UUID (PK)
+        - name: VARCHAR
+        - type: VARCHAR (corrente, poupanca, investimento, credito)
+        - balance: DECIMAL(12,2)
+        - currency: CHAR(3) CHECK (EUR)
+        - is_asset: BOOLEAN
+        - updated_at: TIMESTAMPTZ
+
+    - name: "net_worth_snapshots"
+      description: "Historical net worth tracking"
+      columns:
+        - id: UUID (PK)
+        - total_assets: DECIMAL
+        - total_liabilities: DECIMAL
+        - net_worth: "DECIMAL (generated: total_assets - total_liabilities)"
+        - snapshot_date: DATE
+        - created_at: TIMESTAMPTZ
+
+    - name: "recurring_expenses"
+      description: "Fixed/recurring expenses (despesas fixas/recorrentes)"
+      columns:
+        - id: UUID (PK)
+        - merchant: VARCHAR(200)
+        - amount: DECIMAL(10,2) CHECK (>0)
+        - currency: CHAR(3) CHECK (EUR)
+        - category: VARCHAR (Alimentação, Transporte, Saúde, Lazer, Casa, Compras, Outros)
+        - frequency: VARCHAR (mensal, trimestral, semestral, anual)
+        - start_date: DATE DEFAULT CURRENT_DATE
+        - end_date: DATE NULL
+        - notes: TEXT
+        - active: BOOLEAN DEFAULT TRUE
+        - created_at: TIMESTAMPTZ
+        - updated_at: TIMESTAMPTZ
+      indexes:
+        - idx_recurring_active (partial WHERE active=TRUE)
+        - idx_recurring_frequency
+        - idx_recurring_category
+      triggers:
+        - update_updated_at_column (BEFORE UPDATE)
+
+  views:
+    - v_monthly_summary
+    - v_monthly_income
+
+api_endpoints:
+  expenses:
+    - POST   /api/expenses/texto        # Create from text
+    - POST   /api/expenses/foto         # Create from photo
+    - POST   /api/expenses/extrato      # Batch from bank statement
+    - GET    /api/expenses              # List (limite=50)
+    - DELETE /api/expenses/{id}         # Delete
+
+  incomes:
+    - POST   /api/incomes               # Create
+    - GET    /api/incomes               # List (periodo, limite)
+    - PUT    /api/incomes/{id}          # Update
+    - DELETE /api/incomes/{id}          # Delete
+
+  accounts:
+    - POST   /api/accounts              # Create
+    - GET    /api/accounts              # List
+    - PUT    /api/accounts/{id}         # Update
+    - DELETE /api/accounts/{id}         # Delete
+    - GET    /api/accounts/summary      # Totals (assets/liabilities/net_worth)
+    - POST   /api/accounts/snapshot     # Create net worth snapshot (UPSERT by date)
+
+  recurring_expenses:  # NEW - Despesas Fixas/Recorrentes
+    - POST   /api/recurring                    # Create
+    - GET    /api/recurring                    # List (active filter)
+    - GET    /api/recurring/summary            # Normalized summary (monthly/annual)
+    - GET    /api/recurring/{id}               # Get by ID
+    - PUT    /api/recurring/{id}               # Update (partial)
+    - DELETE /api/recurring/{id}               # Delete
+
+  summaries:
+    - GET /api/resumo               # Category totals + suggestions
+    - GET /api/resumo-financeiro    # Full financial summary
+    - GET /api/resumo-historico     # Historical monthly data (6-12 months)
+
+  chat:
+    - POST /api/chat                # AI assistant with function calling
+
+  health:
+    - GET /api/health               # Health check
+
+frontend_pages:
+  - path: "/"
+    name: "Registar Despesa"
+    features:
+      - Text input with AI extraction
+      - Photo upload (receipt OCR)
+      - Bank statement CSV/PDF upload
+      - Period filter (semanal, mensal, bimestral, trimestral, semestral, anual, todo)
+
+  - path: "/dashboard"
+    name: "Dashboard"
+    features:
+      - KPI cards (Rendimento, Despesas, Poupança, Taxa %)
+      - Income/Expense evolution chart (6 months) - stacked bars when fixed expenses exist
+      - Category breakdown chart (Recharts BarChart)
+      - AI suggestions panel
+      - Net Worth card (sidebar)
+      - Fixed Expenses card (sidebar) - NEW
+      - Period selector
+
+  - path: "/rendimentos"
+    name: "Rendimentos"
+    features:
+      - CRUD for income sources
+      - Frequency support (mensal, anual, pontual)
+      - Mobile cards + desktop table
+      - Period filter
+      - Category badges
+
+  - path: "/contas"
+    name: "Contas / Poupanças"
+    features:
+      - CRUD for accounts (corrente, poupanca, investimento, credito)
+      - Asset/Liability classification
+      - Mobile cards + desktop table
+      - Balance formatting (compact for large values)
+
+  - path: "/despesas-fixas"  # NEW
+    name: "Despesas Fixas / Recorrentes"
+    features:
+      - CRUD for recurring expenses
+      - Frequencies: mensal, trimestral, semestral, anual
+      - Summary cards (monthly normalized, annual normalized, active count, by frequency)
+      - Monthly equivalent display per item
+      - Mobile cards + desktop table
+      - Modal form with all fields
+      - Start/end date support
+      - Active/inactive toggle
+
+components:
+  - NetWorthCard: Responsive, truncate with tooltip, tabular-nums, compact formatting
+  - ChatAssistant: Fixed positioning, mobile fullscreen sheet, desktop window, ARIA
+  - Sidebar: Mobile drawer with overlay, ESC close, body scroll lock, auto-close on link
+  - Header: Responsive with hamburger (md:hidden), desktop nav, integrates Sidebar
+  - KpiCards: Uses formatCurrencyCompact, truncate with tooltip, tabular-nums
+  - IncomeExpenseChart: Recharts BarChart, stacked mode for fixed+variable expenses
+  - CategoryChart: Recharts BarChart for expense categories
+  - Suggestions: AI/fallback suggestions display
+  - FixedExpensesCard: Dashboard sidebar card for fixed expenses summary
+
+utilities:
+  - format.ts: formatCurrency, formatCurrencyCompact ("1.2k €", "1.2M €"), formatPercent
+
+ai_integration:
+  provider: "Groq"
+  model: "openai/gpt-oss-120b"
+  endpoint: "OpenAI-compatible (LLM_BASE_URL)"
+  functions:
+    - list_expenses: List recent expenses with filters
+    - get_summary: Get financial summary for period
+    - create_expense: Create expense via chat
+    - delete_expense: Delete expense via chat
+  fallback_system:
+    quota_exceeded: "Rule-based suggestions"
+    invalid_json: "Rule-based suggestions"
+    network_error: "Rule-based suggestions"
+    off_topic: "Basic financial advice (budgeting, savings, debt)"
+
+financial_calculations:
+  income_normalization:
+    mensal: "amount * months_in_period"
+    anual: "amount * months_in_period / 12"
+    pontual: "amount if date in period"
+
+  recurring_expense_normalization:
+    monthly_multipliers:
+      mensal: 1
+      trimestral: 1/3
+      semestral: 1/6
+      anual: 1/12
+    annual_multipliers:
+      mensal: 12
+      trimestral: 4
+      semestral: 2
+      anual: 1
+    validity_check: "active=true AND start_date <= today AND (end_date IS NULL OR end_date >= today)"
+
+  summary_fields:
+    total_rendimento: "Normalized income for period"
+    total_despesas: "Expenses in period"
+    poupanca: "total_rendimento - total_despesas"
+    taxa_poupanca: "poupanca / total_rendimento * 100"
+    encargos_fixos_mensal: "Sum of normalized monthly fixed expenses"
+    encargos_fixos_anual: "Sum of normalized annual fixed expenses"
+    ratio_fixos_rendimento: "encargos_fixos_mensal / total_rendimento"
+    despesas_variaveis: "total_despesas - encargos_fixos_mensal"
+
+ui_fixes_completed:
+  - patrimonio_liquido_overflow: "Fixed with truncate + title tooltip, min-w-0, overflow-hidden, tabular-nums, responsive text sizing, compact formatting"
+  - chat_sticky_positioning: "Fixed bottom-4 right-4 z-50, mobile fullscreen sheet (inset-x-0 bottom-0 h-[85vh]), desktop window (bottom-20 right-4 h-[500px] w-[400px]), no transform ancestors"
+  - mobile_navigation: "Off-canvas drawer (Sidebar), header z-40, overlay z-40, drawer z-50, chat z-50, body scroll lock, focus management"
+
+configuration:
+  env_files:
+    - backend/.env: GROQ_API_KEY, LLM_BASE_URL, LLM_MODEL, DATABASE_URL, CORS_ORIGINS
+    - frontend/.env.local: NEXT_PUBLIC_API_URL
+
+testing:
+  backend: "FastAPI TestClient integration tests"
+  frontend: "npm run build (TypeScript + Next.js static generation)"
+  manual: "curl API endpoints, browser page loads"
+
+known_issues:
+  - test_imports: "pytest needs PYTHONPATH=. for app module discovery"
+  - chart_tooltip_types: "Used any casting for Recharts Tooltip formatter"
+  - date_prerendering: "new Date() moved to useEffect in client components"
+
+next_steps_potential:
+  - Authentication (JWT/OAuth) — Fase 1
+  - Recurring expense instance generation (monthly actuals from templates)
+  - Budget setting per category
+  - Export to CSV/PDF
+  - Multi-currency support
+  - Investment tracking with returns
+  - Shared/family accounts
+
+what_was_done_since_last_update:
+  - "incomes implementado (CRUD completo + normalização mensal/anual/pontual)"
+  - "accounts implementado (CRUD + asset/liability + summary + snapshot endpoint)"
+  - "recurring_expenses implementado (CRUD + 4 frequências + summary normalizado)"
+  - "UI fixes completados: Património Líquido overflow fixado (truncate + tooltip + compact); Chat Assistant sticky positioning corrigido (mobile sheet + desktop window); Mobile navigation: off-canvas drawer (Sidebar) com overlay + scroll lock"
+  - "recurring_expenses CHECK constraint corrigido (adicionada categoria 'Casa')"
+  - "net_worth_snapshots endpoint POST /api/accounts/snapshot implementado (UPSERT)"
+  - "docs/backups/fase-0-baseline/ estrutura criada (README + CHANGELOG + diagrama.md)"
+  - ".gitignore atualizado"
+
+# =============================================================================
+# END OF SPECIFICATION
+# =============================================================================

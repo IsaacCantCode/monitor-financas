@@ -48,3 +48,9 @@ def test_invalid_amount_is_rejected(monkeypatch):
     monkeypatch.setattr(ai, "_chat_json", fake_chat({"amount": -3}))
     with pytest.raises(AIExtractionError):
         extract_from_text("Erro")
+
+
+def test_non_eur_currency_is_rejected(monkeypatch):
+    monkeypatch.setattr(ai, "_chat_json", fake_chat({"merchant": "Loja", "amount": 20, "currency": "USD"}))
+    with pytest.raises(AIExtractionError):
+        extract_from_text("Compra 20 dólares")

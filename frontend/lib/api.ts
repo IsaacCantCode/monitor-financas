@@ -8,8 +8,30 @@ export type Expense = {
   currency: string;
   expense_date: string;
   category: string;
-  source: "foto" | "texto";
+  source: "foto" | "texto" | "chat" | "extrato";
   created_at: string;
+};
+
+export type Income = {
+  id: string;
+  source: string;
+  amount: number;
+  currency: string;
+  frequency: "mensal" | "anual" | "pontual";
+  income_date: string;
+  category: "Salário" | "Freelance" | "Investimentos" | "Rendas" | "Outros";
+  notes: string | null;
+  created_at: string;
+};
+
+export type Account = {
+  id: string;
+  name: string;
+  type: "corrente" | "poupanca" | "investimento" | "credito";
+  balance: number;
+  currency: string;
+  is_asset: boolean;
+  updated_at: string;
 };
 
 export type Summary = {
@@ -17,8 +39,106 @@ export type Summary = {
   sugestoes: string[];
 };
 
+export type ResumoFinanceiro = {
+  periodo: string;
+  total_rendimento: number;
+  total_despesas: number;
+  poupanca: number;
+  taxa_poupanca: number;
+  por_categoria_despesa: Record<string, number>;
+  por_fonte_rendimento: Record<string, number>;
+  patrimonio_liquido: number;
+  total_ativos: number;
+  total_passivos: number;
+  encargos_fixos_mensal: number;
+  encargos_fixos_anual: number;
+  ratio_fixos_rendimento: number;
+  despesas_variaveis: number;
+  sugestoes?: string[];
+};
+
+export type RecurringExpense = {
+  id: string;
+  merchant: string;
+  amount: number;
+  currency: string;
+  category: string;
+  frequency: "mensal" | "trimestral" | "semestral" | "anual";
+  start_date: string;
+  end_date: string | null;
+  notes: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type RecurringExpenseCreate = Omit<RecurringExpense, "id" | "created_at" | "updated_at">;
+export type RecurringExpenseUpdate = Partial<RecurringExpenseCreate>;
+
+export type RecurringExpenseSummary = {
+  total_mensal: number;
+  total_anual: number;
+  por_frequencia: Record<string, number>;
+  por_categoria: Record<string, number>;
+  count_ativas: number;
+};
+
+export type HistoricalMonth = {
+  mes: string; // Format: "YYYY-MM"
+  rendimento: number;
+  despesas: number;
+  poupanca: number;
+};
+
+export type ResumoHistorico = {
+  meses: HistoricalMonth[];
+};
+
+export type AccountsSummary = {
+  total_ativos: number;
+  total_passivos: number;
+  patrimonio_liquido: number;
+};
+
+export type Periodo = "semanal" | "mensal" | "bimestral" | "trimestral" | "semestral" | "anual" | "todo";
+
+// Auth types
+export type User = {
+  id: string;
+  email: string;
+  created_at: string;
+};
+
+export type TokenWithUser = {
+  access_token: string;
+  token_type: string;
+  user: User;
+};
+
+// Wrapper com credentials: 'include' para enviar/receber cookie httpOnly
+async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+  if (response.status === 401) {
+    // Se não estiver autenticado, redirecionar para login
+    if (typeof window !== "undefined") {
+      window.location.href = "/login";
+    }
+    throw new Error("Não autenticado");
+  }
+
+  return response;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_URL}/api${path}`, init);
+  const response = await apiFetch(`/api${path}`, init);
   if (!response.ok) {
     // O backend devolve mensagens em português no campo "detail"
     let mensagem = "Ocorreu um erro inesperado. Tenta novamente.";
@@ -33,6 +153,46 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+// --- Auth ---
+export async function register(email: string, password: string): Promise<User> {
+  const res = await apiFetch("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw new Error((await res.json()).detail);
+  return res.json();
+}
+
+export async function login(email: string, password: string): Promise<TokenWithUser> {
+  const form = new URLSearchParams({ username: email, password });
+  const res = await fetch(`${API_URL}/api/auth/login`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: form.toString(),
+  });
+  if (!res.ok) throw new Error("Credenciais inválidas");
+  return res.json();
+}
+
+export async function logout(): Promise<void> {
+  await fetch(`${API_URL}/api/auth/logout`, {
+    method: "POST",
+    credentials: "include",
+  });
+}
+
+export async function me(): Promise<User | null> {
+  try {
+    const res = await apiFetch("/api/auth/me");
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
+}
+
+// --- Despesas ---
 export function criarDespesaTexto(texto: string): Promise<Expense> {
   return request<Expense>("/expenses/texto", {
     method: "POST",
@@ -47,10 +207,109 @@ export function criarDespesaFoto(file: File): Promise<Expense> {
   return request<Expense>("/expenses/foto", { method: "POST", body: form });
 }
 
+export function uploadExtrato(file: File): Promise<{ created: number; expenses: Expense[]; errors: string[] }> {
+  const form = new FormData();
+  form.append("file", file);
+  return request("/expenses/extrato", { method: "POST", body: form });
+}
+
 export function listarDespesas(limite = 50): Promise<Expense[]> {
   return request<Expense[]>(`/expenses?limite=${limite}`);
 }
 
-export function obterResumo(): Promise<Summary> {
-  return request<Summary>("/resumo");
+// --- Rendimentos ---
+export function criarRendimento(data: Omit<Income, "id" | "created_at">): Promise<Income> {
+  return request<Income>("/incomes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function obterRendimentos(periodo: Periodo = "mensal", limite = 100): Promise<Income[]> {
+  return request<Income[]>(`/incomes?periodo=${periodo}&limite=${limite}`);
+}
+
+export function atualizarRendimento(id: string, data: Partial<Income>): Promise<Income> {
+  return request<Income>(`/incomes/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function apagarRendimento(id: string): Promise<void> {
+  return request<void>(`/incomes/${id}`, { method: "DELETE" });
+}
+
+// --- Contas ---
+export function criarConta(data: Omit<Account, "id" | "updated_at">): Promise<Account> {
+  return request<Account>("/accounts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function obterContas(): Promise<Account[]> {
+  return request<Account[]>("/accounts");
+}
+
+export function atualizarConta(id: string, data: Partial<Account>): Promise<Account> {
+  return request<Account>(`/accounts/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function apagarConta(id: string): Promise<void> {
+  return request<void>(`/accounts/${id}`, { method: "DELETE" });
+}
+
+export function obterResumoContas(): Promise<AccountsSummary> {
+  return request<AccountsSummary>("/accounts/summary");
+}
+
+// --- Resumos ---
+export function obterResumo(periodo: Periodo = "mensal"): Promise<Summary> {
+  return request<Summary>(`/resumo?periodo=${periodo}`);
+}
+
+export function obterResumoFinanceiro(periodo: Periodo = "mensal"): Promise<ResumoFinanceiro> {
+  return request<ResumoFinanceiro>(`/resumo-financeiro?periodo=${periodo}`);
+}
+
+export function obterResumoHistorico(meses: number = 6): Promise<ResumoHistorico> {
+  return request<ResumoHistorico>(`/resumo-historico?meses=${meses}`);
+}
+
+// --- Despesas Fixas / Recorrentes ---
+export function obterDespesasFixas(active: boolean | null = null): Promise<RecurringExpense[]> {
+  const params = active !== null ? `?active=${active}` : "";
+  return request<RecurringExpense[]>(`/recurring${params}`);
+}
+
+export function criarDespesaFixa(data: RecurringExpenseCreate): Promise<RecurringExpense> {
+  return request<RecurringExpense>("/recurring", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function atualizarDespesaFixa(id: string, data: RecurringExpenseUpdate): Promise<RecurringExpense> {
+  return request<RecurringExpense>(`/recurring/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export function apagarDespesaFixa(id: string): Promise<void> {
+  return request<void>(`/recurring/${id}`, { method: "DELETE" });
+}
+
+export function obterResumoDespesasFixas(): Promise<RecurringExpenseSummary> {
+  return request<RecurringExpenseSummary>("/recurring/summary");
 }

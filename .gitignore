@@ -1,11 +1,37 @@
 # Python
 __pycache__/
+*.py[cod]
+*.egg-info/
 .venv/
-*.pyc
+venv/
 .pytest_cache/
+.coverage
+htmlcov/
+
 # Node
 node_modules/
 .next/
+out/
+*.log
+
 # Ambiente
 .env
 .env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Uploads temporários
+backend/uploads/
+backend/tmp/
+
+# Dados locais
+*.sqlite
+*.db
