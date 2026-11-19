@@ -2,6 +2,7 @@
 
 import pytest
 from fastapi.testclient import TestClient
+import time
 
 from app.main import app
 
@@ -13,13 +14,19 @@ def _register_and_login(client: TestClient, email: str, password: str = "segredo
     return client
 
 
+def unique_email(base: str) -> str:
+    """Gera email único com timestamp para evitar conflitos entre runs."""
+    return f"{base}_{int(time.time() * 1000)}@test.pt"
+
+
 class TestIncomesAccount:
     """Testes para account_id em rendimentos."""
 
     def test_create_income_with_account_id(self, monkeypatch):
         """Criar rendimento com account_id válido → 201."""
         client = TestClient(app)
-        _register_and_login(client, "income_acct1@test.pt")
+        email = unique_email("income_acct1")
+        _register_and_login(client, email)
 
         # Criar conta
         conta_resp = client.post("/api/accounts", json={
@@ -49,7 +56,8 @@ class TestIncomesAccount:
     def test_create_income_without_account_id(self, monkeypatch):
         """Criar rendimento sem account_id → 201, account_id=null."""
         client = TestClient(app)
-        _register_and_login(client, "income_acct2@test.pt")
+        email = unique_email("income_acct2")
+        _register_and_login(client, email)
 
         resp = client.post("/api/incomes", json={
             "source": "Freelance",
@@ -67,8 +75,10 @@ class TestIncomesAccount:
         """Criar rendimento com account_id de outro user → 400."""
         client_a = TestClient(app)
         client_b = TestClient(app)
-        _register_and_login(client_a, "income_acct3a@test.pt")
-        _register_and_login(client_b, "income_acct3b@test.pt")
+        email_a = unique_email("income_acct3a")
+        email_b = unique_email("income_acct3b")
+        _register_and_login(client_a, email_a)
+        _register_and_login(client_b, email_b)
 
         # User A cria conta
         conta_resp = client_a.post("/api/accounts", json={
@@ -97,7 +107,8 @@ class TestIncomesAccount:
     def test_update_income_account_id(self, monkeypatch):
         """PUT em rendimento para mudar account_id."""
         client = TestClient(app)
-        _register_and_login(client, "income_acct4@test.pt")
+        email = unique_email("income_acct4")
+        _register_and_login(client, email)
 
         # Criar conta
         conta_resp = client.post("/api/accounts", json={
@@ -150,7 +161,8 @@ class TestIncomesAccount:
     def test_update_income_remove_account_id(self, monkeypatch):
         """PUT em rendimento para remover account_id (set null)."""
         client = TestClient(app)
-        _register_and_login(client, "income_acct5@test.pt")
+        email = unique_email("income_acct5")
+        _register_and_login(client, email)
 
         # Criar conta
         conta_resp = client.post("/api/accounts", json={
@@ -193,7 +205,8 @@ class TestIncomesAccount:
     def test_list_incomes_includes_account_id(self, monkeypatch):
         """GET /incomes devolve account_id."""
         client = TestClient(app)
-        _register_and_login(client, "income_acct6@test.pt")
+        email = unique_email("income_acct6")
+        _register_and_login(client, email)
 
         # Criar conta
         conta_resp = client.post("/api/accounts", json={
