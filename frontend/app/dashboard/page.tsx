@@ -1,23 +1,33 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
+import { toast } from "sonner";
 import CategoryChart from "@/components/CategoryChart";
 import Suggestions from "@/components/Suggestions";
 import KpiCards from "@/components/KpiCards";
 import IncomeExpenseChart from "@/components/IncomeExpenseChart";
 import NetWorthCard from "@/components/NetWorthCard";
 import FixedExpensesCard from "@/components/FixedExpensesCard";
+import ExpenseTable from "@/components/ExpenseTable";
+import ExpenseFilters from "@/components/ExpenseFilters";
+import EditExpenseModal from "@/components/EditExpenseModal";
+import DeleteExpenseDialog from "@/components/DeleteExpenseDialog";
 import { formatCurrency } from "@/lib/format";
 import {
   obterResumoFinanceiro,
   obterResumoContas,
   obterResumoHistorico,
   obterResumoDespesasFixas,
+  listarDespesas,
+  editarDespesa,
+  apagarDespesa,
   ResumoFinanceiro,
   AccountsSummary,
   Periodo,
   ResumoHistorico,
   RecurringExpenseSummary,
+  Expense,
+  ExpenseFilters as ExpenseFiltersType,
 } from "@/lib/api";
 
 const PERIODOS: { value: Periodo; label: string }[] = [
@@ -46,7 +56,23 @@ export default function DashboardPage() {
   const [erro, setErro] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<Periodo>("mensal");
 
-  const carregar = async () => {
+  // Despesas state
+  const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [loadingExpenses, setLoadingExpenses] = useState(false);
+  const [expenseFilters, setExpenseFilters] = useState<ExpenseFiltersType>({
+    limite: 50,
+    offset: 0,
+    categoria: "",
+    periodo: "mensal",
+    search: "",
+    source: undefined,
+  });
+
+  // Modals
+  const [expenseToEdit, setExpenseToEdit] = useState<Expense | null>(null);
+  const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
+
+  const carregarDashboard = useCallback(async () => {
     try {
       const [resumoData, contasData, historicoData, despesasFixasData] = await Promise.all([
         obterResumoFinanceiro(periodo),
@@ -62,11 +88,58 @@ export default function DashboardPage() {
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao carregar o dashboard.");
     }
-  };
+  }, [periodo]);
+
+  const carregarDespesas = useCallback(async () => {
+    setLoadingExpenses(true);
+    try {
+      const data = await listarDespesas(expenseFilters);
+      setExpenses(data);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao carregar despesas");
+    } finally {
+      setLoadingExpenses(false);
+    }
+  }, [expenseFilters]);
+
+  const handleEdit = useCallback(async (expense: Expense, dados: { merchant: string; amount: number; expense_date: string; category: string }) => {
+    try {
+      await editarDespesa(expense.id, dados);
+      toast.success("Despesa atualizada");
+      setExpenseToEdit(null);
+      await Promise.all([carregarDashboard(), carregarDespesas()]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao atualizar");
+      throw err;
+    }
+  }, [carregarDashboard, carregarDespesas]);
+
+  // Wrapper para o EditExpenseModal que espera (id, dados)
+  const handleEditWrapper = useCallback(async (id: string, dados: { merchant: string; amount: number; expense_date: string; category: string }) => {
+    const expense = expenses.find(e => e.id === id);
+    if (!expense) throw new Error("Despesa não encontrada");
+    await handleEdit(expense, dados);
+  }, [expenses, handleEdit]);
+
+  const handleDelete = useCallback(async (id: string) => {
+    try {
+      await apagarDespesa(id);
+      toast.success("Despesa apagada");
+      setExpenseToDelete(null);
+      await Promise.all([carregarDashboard(), carregarDespesas()]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao apagar");
+      throw err;
+    }
+  }, [carregarDashboard, carregarDespesas]);
 
   useEffect(() => {
-    carregar();
-  }, [periodo]);
+    carregarDashboard();
+  }, [carregarDashboard]);
+
+  useEffect(() => {
+    carregarDespesas();
+  }, [carregarDespesas]);
 
   if (erro) return <p className="text-sm text-red-600">{erro}</p>;
   if (!resumo) return <p className="text-sm text-slate-500">A carregar...</p>;
@@ -85,7 +158,7 @@ export default function DashboardPage() {
     rendimento: m.rendimento,
     despesas: m.despesas,
     poupanca: m.poupanca,
-    despesas_fixas: hasFixedExpenses ? Math.round(m.despesas * 0.4) : undefined, // approximation for historical
+    despesas_fixas: hasFixedExpenses ? Math.round(m.despesas * 0.4) : undefined,
     despesas_variaveis: hasFixedExpenses ? Math.round(m.despesas * 0.6) : undefined,
   })) ?? [
     { mes: "M-5", rendimento: 0, despesas: 0, poupanca: 0 },
@@ -102,6 +175,14 @@ export default function DashboardPage() {
       despesas_variaveis: hasFixedExpenses ? resumo.despesas_variaveis : undefined,
     },
   ];
+
+  const handleFilterChange = (novosFiltros: { categoria: string; periodo: Periodo; search: string }) => {
+    setExpenseFilters((prev) => ({
+      ...prev,
+      ...novosFiltros,
+      offset: 0, // Reset pagination on filter change
+    }));
+  };
 
   return (
     <>
@@ -124,10 +205,42 @@ export default function DashboardPage() {
       <KpiCards data={resumo} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-        {/* Coluna principal: gráfico + sugestões */}
+        {/* Coluna principal: gráfico + sugestões + despesas */}
         <div className="lg:col-span-2 space-y-6">
           <IncomeExpenseChart data={chartData} stacked={hasFixedExpenses} />
           <CategoryChart totais={resumo.por_categoria_despesa} />
+
+          {/* Despesas - Tabela com filtros */}
+          <section className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Despesas</h2>
+              <span className="text-sm text-gray-500 dark:text-gray-400">
+                {expenses.length} {expenses.length === 1 ? "despesa" : "despesas"}
+              </span>
+            </div>
+
+            <ExpenseFilters filtros={expenseFilters} onChange={handleFilterChange} />
+
+            <ExpenseTable
+              expenses={expenses}
+              loading={loadingExpenses}
+              onEdit={setExpenseToEdit}
+              onDelete={setExpenseToDelete}
+            />
+
+            {/* Load more button - placeholder for future pagination */}
+            {expenses.length >= (expenseFilters.limite || 50) && (
+              <div className="text-center pt-2">
+                <button
+                  onClick={() => setExpenseFilters((prev) => ({ ...prev, offset: (prev.offset || 0) + (prev.limite || 50) }))}
+                  className="px-4 py-2 text-sm font-medium text-blue-600 hover:text-blue-500 hover:underline"
+                >
+                  Carregar mais
+                </button>
+              </div>
+            )}
+          </section>
+
           <Suggestions sugestoes={resumo.sugestoes || []} />
         </div>
 
@@ -140,30 +253,30 @@ export default function DashboardPage() {
           )}
 
           {/* Resumo rápido */}
-          <div className="bg-white rounded-xl p-4 border border-slate-200">
-            <h3 className="font-semibold text-slate-900 mb-3">Detalhe do Período</h3>
+          <div className="bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
+            <h3 className="font-semibold text-slate-900 dark:text-white mb-3">Detalhe do Período</h3>
             <dl className="space-y-3 text-sm">
               <div className="flex justify-between">
-                <dt className="text-slate-600">Rendimento total</dt>
-                <dd className="font-medium text-green-700 truncate">
+                <dt className="text-slate-600 dark:text-gray-400">Rendimento total</dt>
+                <dd className="font-medium text-green-700 dark:text-green-400 truncate">
                   {formatCurrency(resumo.total_rendimento)}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-600">Despesas totais</dt>
-                <dd className="font-medium text-red-700 truncate">
+                <dt className="text-slate-600 dark:text-gray-400">Despesas totais</dt>
+                <dd className="font-medium text-red-700 dark:text-red-400 truncate">
                   {formatCurrency(resumo.total_despesas)}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-600">Poupança</dt>
-                <dd className={`font-medium ${resumo.poupanca >= 0 ? "text-blue-700" : "text-red-700"} truncate`}>
+                <dt className="text-slate-600 dark:text-gray-400">Poupança</dt>
+                <dd className={`font-medium ${resumo.poupanca >= 0 ? "text-blue-700 dark:text-blue-400" : "text-red-700 dark:text-red-400"} truncate`}>
                   {formatCurrency(resumo.poupanca)}
                 </dd>
               </div>
-              <div className="flex justify-between border-t border-slate-200 pt-3">
-                <dt className="text-slate-600">Taxa de poupança</dt>
-                <dd className={`font-bold ${resumo.taxa_poupanca >= 20 ? "text-green-700" : resumo.taxa_poupanca >= 10 ? "text-yellow-700" : "text-red-700"}`}>
+              <div className="flex justify-between border-t border-slate-200 dark:border-gray-700 pt-3">
+                <dt className="text-slate-600 dark:text-gray-400">Taxa de poupança</dt>
+                <dd className={`font-bold ${resumo.taxa_poupanca >= 20 ? "text-green-700 dark:text-green-400" : resumo.taxa_poupanca >= 10 ? "text-yellow-700 dark:text-yellow-400" : "text-red-700 dark:text-red-400"}`}>
                   {resumo.taxa_poupanca.toFixed(1)}%
                 </dd>
               </div>
@@ -171,6 +284,18 @@ export default function DashboardPage() {
           </div>
         </div>
       </div>
+
+      {/* Modals */}
+      <EditExpenseModal
+        expense={expenseToEdit}
+        onClose={() => setExpenseToEdit(null)}
+        onSave={handleEditWrapper}
+      />
+      <DeleteExpenseDialog
+        expense={expenseToDelete}
+        onClose={() => setExpenseToDelete(null)}
+        onConfirm={handleDelete}
+      />
     </>
   );
 }

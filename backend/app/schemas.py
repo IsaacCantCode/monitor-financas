@@ -43,7 +43,15 @@ class ExpenseOut(BaseModel):
     expense_date: date
     category: str
     source: str
+    raw_input: str | None = None
     created_at: datetime
+
+
+class ExpenseUpdate(BaseModel):
+    merchant: str | None = Field(default=None, min_length=1, max_length=200)
+    amount: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
+    expense_date: date | None = None
+    category: Literal["Alimentação", "Transporte", "Saúde", "Lazer", "Casa", "Compras", "Outros"] | None = None
 
 
 # =============================================================================

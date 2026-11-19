@@ -14,12 +14,30 @@ from app.ai import AIExtractionError, extract_from_image, extract_from_text
 from app.config import settings
 from app.db import get_db
 from app.deps import get_current_user
-from app.schemas import ExpenseExtract, ExpenseOut, TextExpenseIn
+from app.schemas import ExpenseExtract, ExpenseOut, ExpenseUpdate, TextExpenseIn
 
 router = APIRouter()
 
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_BYTES = settings.max_upload_mb * 1024 * 1024
+
+# Períodos (mesmo mapa do summary router)
+PERIOD_MAP = {
+    "semanal": "7 days",
+    "mensal": "30 days",
+    "bimestral": "60 days",
+    "trimestral": "90 days",
+    "semestral": "180 days",
+    "anual": "365 days",
+    "todo": None,
+}
+
+
+def _get_period_interval(periodo: str | None) -> str | None:
+    """Converte string de período em intervalo SQL ou None para 'todo'."""
+    if not periodo:
+        return None
+    return PERIOD_MAP.get(periodo.lower())
 
 
 def _save(db: Session, extracted: ExpenseExtract, source: str, raw_input: str | None, user_id: UUID) -> dict[str, Any]:
@@ -84,20 +102,114 @@ def create_from_text(
 @router.get("", response_model=list[ExpenseOut])
 def list_expenses(
     limite: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    categoria: str | None = Query(default=None),
+    periodo: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    source: str | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ) -> list[dict[str, Any]]:
+    interval = _get_period_interval(periodo)
+    where_clauses = ["user_id = :uid"]
+    params = {"uid": current_user["id"], "limite": limite, "offset": offset}
+
+    if interval:
+        where_clauses.append("expense_date >= CURRENT_DATE - INTERVAL :interval")
+        params["interval"] = interval
+
+    if categoria:
+        where_clauses.append("category = :categoria")
+        params["categoria"] = categoria
+
+    if source:
+        where_clauses.append("source = :source")
+        params["source"] = source
+
+    if search:
+        where_clauses.append("merchant ILIKE :search")
+        params["search"] = f"%{search}%"
+
+    where_sql = "WHERE " + " AND ".join(where_clauses)
+
     rows = db.execute(
-        text("""
-            SELECT id, merchant, amount, currency, expense_date, category, source, created_at
+        text(f"""
+            SELECT id, merchant, amount, currency, expense_date, category, source, raw_input, created_at
             FROM expenses
-            WHERE user_id = :uid
+            {where_sql}
             ORDER BY expense_date DESC, created_at DESC
-            LIMIT :limite
+            LIMIT :limite OFFSET :offset
         """),
-        {"limite": limite, "uid": current_user["id"]},
+        params,
     ).mappings().all()
     return [dict(row) for row in rows]
+
+
+@router.put("/{expense_id}", response_model=ExpenseOut)
+def update_expense(
+    expense_id: UUID,
+    payload: ExpenseUpdate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    # Validar categoria se fornecida
+    if payload.category is not None:
+        allowed = ("Alimentação", "Transporte", "Saúde", "Lazer", "Casa", "Compras", "Outros")
+        if payload.category not in allowed:
+            raise HTTPException(400, "Categoria inválida")
+
+    # Build dynamic update
+    set_clauses = []
+    params = {"id": str(expense_id), "uid": current_user["id"]}
+
+    if payload.merchant is not None:
+        set_clauses.append("merchant = :merchant")
+        params["merchant"] = payload.merchant
+    if payload.amount is not None:
+        set_clauses.append("amount = :amount")
+        params["amount"] = str(payload.amount)
+    if payload.expense_date is not None:
+        set_clauses.append("expense_date = :expense_date")
+        params["expense_date"] = payload.expense_date
+    if payload.category is not None:
+        set_clauses.append("category = :category")
+        params["category"] = payload.category
+
+    if not set_clauses:
+        raise HTTPException(400, "Nenhum campo para atualizar")
+
+    set_sql = ", ".join(set_clauses)
+
+    row = db.execute(
+        text(f"""
+            UPDATE expenses
+            SET {set_sql}
+            WHERE id = :id AND user_id = :uid
+            RETURNING id, merchant, amount, currency, expense_date, category, source, raw_input, created_at
+        """),
+        params,
+    ).mappings().first()
+
+    if not row:
+        raise HTTPException(404, "Despesa não encontrada")
+
+    db.commit()
+    return dict(row)
+
+
+@router.delete("/{expense_id}", status_code=204)
+def delete_expense(
+    expense_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> None:
+    result = db.execute(
+        text("DELETE FROM expenses WHERE id = :id AND user_id = :uid"),
+        {"id": str(expense_id), "uid": current_user["id"]},
+    )
+    db.commit()
+    if result.rowcount == 0:
+        raise HTTPException(404, "Despesa não encontrada")
 
 
 # --- Extratos bancários ---

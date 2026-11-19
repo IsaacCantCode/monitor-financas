@@ -9,6 +9,7 @@ export type Expense = {
   expense_date: string;
   category: string;
   source: "foto" | "texto" | "chat" | "extrato";
+  raw_input: string | null;
   created_at: string;
 };
 
@@ -213,8 +214,44 @@ export function uploadExtrato(file: File): Promise<{ created: number; expenses: 
   return request("/expenses/extrato", { method: "POST", body: form });
 }
 
-export function listarDespesas(limite = 50): Promise<Expense[]> {
-  return request<Expense[]>(`/expenses?limite=${limite}`);
+export interface ExpenseFilters {
+  limite?: number;
+  offset?: number;
+  categoria?: string;
+  periodo?: Periodo;
+  search?: string;
+  source?: string;
+}
+
+export function listarDespesas(filtros: ExpenseFilters = {}): Promise<Expense[]> {
+  const params = new URLSearchParams();
+  if (filtros.limite) params.set("limite", String(filtros.limite));
+  if (filtros.offset) params.set("offset", String(filtros.offset));
+  if (filtros.categoria) params.set("categoria", filtros.categoria);
+  if (filtros.periodo) params.set("periodo", filtros.periodo);
+  if (filtros.search) params.set("search", filtros.search);
+  if (filtros.source) params.set("source", filtros.source);
+
+  return request<Expense[]>(`/expenses?${params.toString()}`);
+}
+
+export interface ExpenseUpdateData {
+  merchant?: string;
+  amount?: number;
+  expense_date?: string;
+  category?: string;
+}
+
+export function editarDespesa(id: string, dados: ExpenseUpdateData): Promise<Expense> {
+  return request<Expense>(`/expenses/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(dados),
+  });
+}
+
+export function apagarDespesa(id: string): Promise<void> {
+  return request<void>(`/expenses/${id}`, { method: "DELETE" });
 }
 
 // --- Rendimentos ---

@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { Toaster } from "sonner";
 import ChatAssistant from "@/components/ChatAssistant";
 import Header from "@/components/Header";
 import Sidebar from "@/components/Sidebar";
@@ -18,6 +19,7 @@ export default function Providers({ children }: { children: ReactNode }) {
       {!isPublic && <Sidebar />}
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 pb-24">{children}</main>
       {!isPublic && <ChatAssistant />}
+      {!isPublic && <Toaster richColors position="top-right" />}
     </>
   );
 }
