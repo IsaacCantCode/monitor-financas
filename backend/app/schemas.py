@@ -33,6 +33,8 @@ class ExpenseExtract(BaseModel):
 
 class TextExpenseIn(BaseModel):
     texto: str = Field(min_length=1, max_length=300)
+    account_id: UUID | None = None
+    notes: str | None = None
 
 
 class ExpenseOut(BaseModel):
@@ -44,6 +46,8 @@ class ExpenseOut(BaseModel):
     category: str
     source: str
     raw_input: str | None = None
+    account_id: UUID | None = None
+    notes: str | None = None
     created_at: datetime
 
 
@@ -52,6 +56,8 @@ class ExpenseUpdate(BaseModel):
     amount: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)
     expense_date: date | None = None
     category: Literal["Alimentação", "Transporte", "Saúde", "Lazer", "Casa", "Compras", "Outros"] | None = None
+    account_id: UUID | None = None
+    notes: str | None = None
 
 
 # =============================================================================
@@ -66,6 +72,7 @@ class IncomeBase(BaseModel):
     income_date: date
     category: Literal["Salário", "Freelance", "Investimentos", "Rendas", "Outros"]
     notes: str | None = None
+    account_id: UUID | None = None
 
 
 class IncomeCreate(IncomeBase):
@@ -84,7 +91,7 @@ class IncomeOut(IncomeBase):
 class AccountBase(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     type: Literal["corrente", "poupanca", "investimento", "credito"]
-    balance: Decimal = Field(default=0, max_digits=12, decimal_places=2)
+    balance_inicial: Decimal = Field(default=0, max_digits=12, decimal_places=2)
     currency: str = Field(default="EUR", pattern="^EUR$")
     is_asset: bool = True
 
@@ -96,6 +103,7 @@ class AccountCreate(AccountBase):
 class AccountOut(AccountBase):
     id: UUID
     updated_at: datetime
+    saldo_atual: Decimal  # calculado no backend, não na BD
 
 
 # =============================================================================
@@ -142,6 +150,28 @@ class RecurringExpenseSummary(BaseModel):
     por_frequencia: dict[str, Decimal]
     por_categoria: dict[str, Decimal]
     count_ativas: int
+
+
+# =============================================================================
+# CONTAS - SUMMARY COM SALDO DERIVADO
+# =============================================================================
+
+class AccountSummaryItem(BaseModel):
+    id: UUID
+    name: str
+    type: str
+    balance_inicial: Decimal
+    total_rendimentos: Decimal
+    total_despesas: Decimal
+    saldo_atual: Decimal
+    is_asset: bool
+
+
+class AccountSummary(BaseModel):
+    contas: list[AccountSummaryItem]
+    total_ativos: Decimal
+    total_passivos: Decimal
+    patrimonio_liquido: Decimal
 
 
 # =============================================================================

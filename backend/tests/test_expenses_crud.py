@@ -197,3 +197,92 @@ def test_put_expense_invalid_category():
 
     res = client.put(f"/api/expenses/{expense_id}", json={"category": "Inexistente"})
     assert res.status_code == 422
+
+
+def test_put_expense_with_account_id():
+    """PUT com account_id válido → atualiza account_id."""
+    client = TestClient(app)
+    _register_and_login(client, "put7@test.pt")
+
+    # Criar conta
+    conta_resp = client.post("/api/accounts", json={
+        "name": "Conta PUT",
+        "type": "corrente",
+        "balance_inicial": 500,
+        "currency": "EUR",
+        "is_asset": True,
+    })
+    assert conta_resp.status_code == 201
+    conta_id = conta_resp.json()["id"]
+
+    # Criar despesa sem conta
+    res = client.post("/api/expenses/texto", json={"texto": "Teste 10€ alimentação"})
+    expense_id = res.json()["id"]
+
+    # Atualizar com account_id
+    res = client.put(f"/api/expenses/{expense_id}", json={"account_id": conta_id})
+    assert res.status_code == 200
+    assert res.json()["account_id"] == conta_id
+
+
+def test_put_expense_with_notes():
+    """PUT com notes → atualiza notes."""
+    client = TestClient(app)
+    _register_and_login(client, "put8@test.pt")
+
+    res = client.post("/api/expenses/texto", json={"texto": "Teste 10€ alimentação"})
+    expense_id = res.json()["id"]
+
+    res = client.put(f"/api/expenses/{expense_id}", json={"notes": "Nota de teste"})
+    assert res.status_code == 200
+    assert res.json()["notes"] == "Nota de teste"
+
+
+def test_get_expenses_filter_by_account_id():
+    """GET com account_id filtra corretamente."""
+    client = TestClient(app)
+    _register_and_login(client, "filter4@test.pt")
+
+    # Criar 2 contas
+    conta1_resp = client.post("/api/accounts", json={
+        "name": "Conta 1",
+        "type": "corrente",
+        "balance_inicial": 1000,
+        "currency": "EUR",
+        "is_asset": True,
+    })
+    conta1_id = conta1_resp.json()["id"]
+
+    conta2_resp = client.post("/api/accounts", json={
+        "name": "Conta 2",
+        "type": "poupanca",
+        "balance_inicial": 2000,
+        "currency": "EUR",
+        "is_asset": True,
+    })
+    conta2_id = conta2_resp.json()["id"]
+
+    # Criar despesas em contas diferentes
+    client.post("/api/expenses/texto", json={"texto": "Despesa conta 1 10€ alimentação", "account_id": conta1_id})
+    client.post("/api/expenses/texto", json={"texto": "Despesa conta 2 20€ transporte", "account_id": conta2_id})
+    client.post("/api/expenses/texto", json={"texto": "Despesa dinheiro 5€ lazer"})  # sem conta
+
+    # Filtrar por conta 1
+    res = client.get(f"/api/expenses?account_id={conta1_id}")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 1
+    assert data[0]["account_id"] == conta1_id
+
+    # Filtrar por conta 2
+    res = client.get(f"/api/expenses?account_id={conta2_id}")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 1
+    assert data[0]["account_id"] == conta2_id
+
+    # Filtrar sem conta (dinheiro) - account_id não é um filtro para null, apenas para UUID
+    # Verificar que total é 3
+    res = client.get("/api/expenses")
+    assert res.status_code == 200
+    assert len(res.json()) == 3

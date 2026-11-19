@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Account, obterContas, criarConta, atualizarConta, apagarConta, obterResumoContas, AccountsSummary } from "@/lib/api";
+import { Account, obterContas, criarConta, atualizarConta, apagarConta, obterResumoContas, AccountSummary } from "@/lib/api";
 import NetWorthCard from "@/components/NetWorthCard";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/format";
 
@@ -54,7 +54,8 @@ const getTypeIcon = (type: Account["type"]) => {
 
 export default function ContasPage() {
   const [contas, setContas] = useState<Account[]>([]);
-  const [summary, setSummary] = useState<AccountsSummary>({
+  const [summary, setSummary] = useState<AccountSummary>({
+    contas: [],
     total_ativos: 0,
     total_passivos: 0,
     patrimonio_liquido: 0,
@@ -63,10 +64,10 @@ export default function ContasPage() {
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [formData, setFormData] = useState<Omit<Account, "id" | "updated_at">>({
+  const [formData, setFormData] = useState<Omit<Account, "id" | "updated_at" | "saldo_atual">>({
     name: "",
     type: "corrente",
-    balance: 0,
+    balance_inicial: 0,
     currency: "EUR",
     is_asset: true,
   });
@@ -114,7 +115,7 @@ export default function ContasPage() {
     setFormData({
       name: conta.name,
       type: conta.type,
-      balance: conta.balance,
+      balance_inicial: conta.balance_inicial,
       currency: conta.currency,
       is_asset: conta.is_asset,
     });
@@ -135,7 +136,7 @@ export default function ContasPage() {
     setFormData({
       name: "",
       type: "corrente",
-      balance: 0,
+      balance_inicial: 0,
       currency: "EUR",
       is_asset: true,
     });
@@ -233,19 +234,36 @@ export default function ContasPage() {
                   </div>
                 </div>
 
-                <div className="flex items-baseline justify-between gap-2">
-                  <span
-                    className={`text-xl sm:text-2xl font-bold tabular-nums truncate ${
-                      conta.is_asset ? "text-green-700" : "text-red-700"
-                    }`}
-                    title={formatCurrency(conta.balance)}
-                  >
-                    {conta.is_asset ? "+" : "−"}{formatCurrencyCompact(conta.balance)}
-                  </span>
+                <div className="space-y-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-slate-500">Saldo inicial</span>
+                    <span
+                      className={`text-sm font-medium tabular-nums ${
+                        conta.is_asset ? "text-green-700" : "text-red-700"
+                      }`}
+                      title={formatCurrency(conta.balance_inicial)}
+                    >
+                      {conta.is_asset ? "+" : "−"}{formatCurrencyCompact(conta.balance_inicial)}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs text-slate-500">Saldo atual</span>
+                    <span
+                      className={`text-xl sm:text-2xl font-bold tabular-nums truncate ${
+                        conta.is_asset ? "text-green-700" : "text-red-700"
+                      }`}
+                      title={formatCurrency(conta.saldo_atual)}
+                    >
+                      {conta.is_asset ? "+" : "−"}{formatCurrencyCompact(conta.saldo_atual)}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="text-xs text-slate-500 truncate">
                   Atualizado em {new Date(conta.updated_at).toLocaleDateString("pt-PT")}
+                </div>
+                <div className="text-xs text-slate-400 italic">
+                  Saldo atual = inicial + rendimentos − despesas
                 </div>
               </div>
             ))}
@@ -310,15 +328,18 @@ export default function ContasPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Saldo (€) *</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Saldo inicial (€) *</label>
                 <input
                   type="number"
                   step="0.01"
-                  value={formData.balance}
-                  onChange={(e) => setFormData({ ...formData, balance: parseFloat(e.target.value) || 0 })}
+                  value={formData.balance_inicial}
+                  onChange={(e) => setFormData({ ...formData, balance_inicial: parseFloat(e.target.value) || 0 })}
                   className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   required
                 />
+                <p className="text-xs text-slate-500 mt-1">
+                  O saldo atual é calculado automaticamente a partir das transações associadas a esta conta.
+                </p>
               </div>
 
               <div className="flex justify-end gap-3 pt-4">

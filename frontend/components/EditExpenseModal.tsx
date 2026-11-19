@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Expense } from "@/lib/api";
+import { Expense, obterContas, Account } from "@/lib/api";
+import AccountSelector from "./AccountSelector";
 
 const CATEGORIES = ["Alimentação", "Transporte", "Saúde", "Lazer", "Casa", "Compras", "Outros"];
 
 interface EditExpenseModalProps {
   expense: Expense | null;
   onClose: () => void;
-  onSave: (id: string, dados: { merchant: string; amount: number; expense_date: string; category: string }) => Promise<void>;
+  onSave: (id: string, dados: { merchant: string; amount: number; expense_date: string; category: string; account_id: string | null; notes: string | null }) => Promise<void>;
 }
 
 export default function EditExpenseModal({ expense, onClose, onSave }: EditExpenseModalProps) {
@@ -18,8 +19,16 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
   const [amount, setAmount] = useState("");
   const [expense_date, setExpenseDate] = useState("");
   const [category, setCategory] = useState("");
+  const [account_id, setAccountId] = useState<string | null>(null);
+  const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [contas, setContas] = useState<Account[]>([]);
+
+  // Load accounts on mount
+  useEffect(() => {
+    obterContas().then(setContas).catch(() => {});
+  }, []);
 
   // Preencher formulário quando expense muda
   useEffect(() => {
@@ -28,6 +37,8 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
       setAmount(String(expense.amount));
       setExpenseDate(expense.expense_date);
       setCategory(expense.category);
+      setAccountId(expense.account_id);
+      setNotes(expense.notes || "");
       setError("");
     }
   }, [expense]);
@@ -85,7 +96,7 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
 
     setLoading(true);
     try {
-      await onSave(expense.id, { merchant: merchant.trim(), amount: amountNum, expense_date, category });
+      await onSave(expense.id, { merchant: merchant.trim(), amount: amountNum, expense_date, category, account_id, notes: notes.trim() || null });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao guardar");
       setLoading(false);
@@ -181,6 +192,29 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
                 <option key={cat} value={cat}>{cat}</option>
               ))}
             </select>
+          </div>
+
+          <AccountSelector
+            contas={contas}
+            value={account_id}
+            onChange={setAccountId}
+            label="Conta (opcional)"
+            disabled={loading}
+          />
+
+          <div>
+            <label htmlFor="notes" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+              Notas (opcional)
+            </label>
+            <textarea
+              id="notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+              placeholder="Notas adicionais..."
+              className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              disabled={loading}
+            />
           </div>
 
           <div className="flex gap-3 pt-2">

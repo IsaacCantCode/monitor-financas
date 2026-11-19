@@ -15,6 +15,7 @@ from app.config import settings
 from app.db import get_db
 from app.deps import get_current_user
 from app.schemas import ExpenseExtract, ExpenseOut, ExpenseUpdate, TextExpenseIn
+from uuid import UUID
 
 router = APIRouter()
 
@@ -40,13 +41,13 @@ def _get_period_interval(periodo: str | None) -> str | None:
     return PERIOD_MAP.get(periodo.lower())
 
 
-def _save(db: Session, extracted: ExpenseExtract, source: str, raw_input: str | None, user_id: UUID) -> dict[str, Any]:
+def _save(db: Session, extracted: ExpenseExtract, source: str, raw_input: str | None, user_id: UUID, account_id: UUID | None = None, notes: str | None = None) -> dict[str, Any]:
     """Grava a despesa já validada. Só dados estruturados chegam aqui, nunca a imagem."""
     row = db.execute(
         text("""
-            INSERT INTO expenses (merchant, amount, currency, expense_date, category, source, raw_input, user_id)
-            VALUES (:merchant, :amount, :currency, :expense_date, :category, :source, :raw_input, :user_id)
-            RETURNING id, merchant, amount, currency, expense_date, category, source, created_at
+            INSERT INTO expenses (merchant, amount, currency, expense_date, category, source, raw_input, user_id, account_id, notes)
+            VALUES (:merchant, :amount, :currency, :expense_date, :category, :source, :raw_input, :user_id, :account_id, :notes)
+            RETURNING id, merchant, amount, currency, expense_date, category, source, raw_input, account_id, notes, created_at
         """),
         {
             "merchant": extracted.merchant,
@@ -57,6 +58,8 @@ def _save(db: Session, extracted: ExpenseExtract, source: str, raw_input: str | 
             "source": source,
             "raw_input": raw_input,
             "user_id": str(user_id),
+            "account_id": str(account_id) if account_id else None,
+            "notes": notes,
         },
     ).mappings().one()
     db.commit()
@@ -96,7 +99,24 @@ def create_from_text(
     except AIExtractionError as exc:
         raise HTTPException(422, str(exc))
 
-    return _save(db, extracted, source="texto", raw_input=payload.texto, user_id=current_user["id"])
+    # Validar account_id se fornecido - confirmar que a conta pertence ao user
+    if payload.account_id is not None:
+        account_exists = db.execute(
+            text("SELECT 1 FROM accounts WHERE id = :account_id AND user_id = :uid"),
+            {"account_id": str(payload.account_id), "uid": current_user["id"]},
+        ).first()
+        if not account_exists:
+            raise HTTPException(400, "Conta inválida")
+
+    return _save(
+        db,
+        extracted,
+        source="texto",
+        raw_input=payload.texto,
+        user_id=current_user["id"],
+        account_id=payload.account_id,
+        notes=payload.notes,
+    )
 
 
 @router.get("", response_model=list[ExpenseOut])
@@ -107,6 +127,7 @@ def list_expenses(
     periodo: str | None = Query(default=None),
     search: str | None = Query(default=None),
     source: str | None = Query(default=None),
+    account_id: UUID | None = Query(default=None),
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ) -> list[dict[str, Any]]:
@@ -130,11 +151,15 @@ def list_expenses(
         where_clauses.append("merchant ILIKE :search")
         params["search"] = f"%{search}%"
 
+    if account_id:
+        where_clauses.append("account_id = :account_id")
+        params["account_id"] = str(account_id)
+
     where_sql = "WHERE " + " AND ".join(where_clauses)
 
     rows = db.execute(
         text(f"""
-            SELECT id, merchant, amount, currency, expense_date, category, source, raw_input, created_at
+            SELECT id, merchant, amount, currency, expense_date, category, source, raw_input, account_id, notes, created_at
             FROM expenses
             {where_sql}
             ORDER BY expense_date DESC, created_at DESC
@@ -158,6 +183,15 @@ def update_expense(
         if payload.category not in allowed:
             raise HTTPException(400, "Categoria inválida")
 
+    # Validar account_id se fornecido - confirmar que a conta pertence ao user
+    if payload.account_id is not None:
+        account_exists = db.execute(
+            text("SELECT 1 FROM accounts WHERE id = :account_id AND user_id = :uid"),
+            {"account_id": str(payload.account_id), "uid": current_user["id"]},
+        ).first()
+        if not account_exists:
+            raise HTTPException(400, "Conta inválida")
+
     # Build dynamic update
     set_clauses = []
     params = {"id": str(expense_id), "uid": current_user["id"]}
@@ -174,6 +208,12 @@ def update_expense(
     if payload.category is not None:
         set_clauses.append("category = :category")
         params["category"] = payload.category
+    if payload.account_id is not None:
+        set_clauses.append("account_id = :account_id")
+        params["account_id"] = str(payload.account_id)
+    if payload.notes is not None:
+        set_clauses.append("notes = :notes")
+        params["notes"] = payload.notes
 
     if not set_clauses:
         raise HTTPException(400, "Nenhum campo para atualizar")
@@ -185,7 +225,7 @@ def update_expense(
             UPDATE expenses
             SET {set_sql}
             WHERE id = :id AND user_id = :uid
-            RETURNING id, merchant, amount, currency, expense_date, category, source, raw_input, created_at
+            RETURNING id, merchant, amount, currency, expense_date, category, source, raw_input, account_id, notes, created_at
         """),
         params,
     ).mappings().first()
@@ -425,9 +465,9 @@ def _parse_csv_statement(content: bytes, db: Session, user_id: UUID) -> tuple[li
 
             row_data = db.execute(
                 text("""
-                    INSERT INTO expenses (merchant, amount, currency, expense_date, category, source, raw_input, user_id)
-                    VALUES (:merchant, :amount, 'EUR', :expense_date, :category, 'extrato', :raw_input, :user_id)
-                    RETURNING id, merchant, amount, currency, expense_date, category, source, created_at
+                    INSERT INTO expenses (merchant, amount, currency, expense_date, category, source, raw_input, user_id, account_id, notes)
+                    VALUES (:merchant, :amount, 'EUR', :expense_date, :category, 'extrato', :raw_input, :user_id, NULL, NULL)
+                    RETURNING id, merchant, amount, currency, expense_date, category, source, raw_input, account_id, notes, created_at
                 """),
                 {
                     "merchant": merchant,
@@ -498,9 +538,9 @@ def _parse_ofx_statement(content: bytes, db: Session, user_id: UUID) -> tuple[li
 
             row_data = db.execute(
                 text("""
-                    INSERT INTO expenses (merchant, amount, currency, expense_date, category, source, raw_input, user_id)
-                    VALUES (:merchant, :amount, 'EUR', :expense_date, :category, 'extrato', :raw_input, :user_id)
-                    RETURNING id, merchant, amount, currency, expense_date, category, source, created_at
+                    INSERT INTO expenses (merchant, amount, currency, expense_date, category, source, raw_input, user_id, account_id, notes)
+                    VALUES (:merchant, :amount, 'EUR', :expense_date, :category, 'extrato', :raw_input, :user_id, NULL, NULL)
+                    RETURNING id, merchant, amount, currency, expense_date, category, source, raw_input, account_id, notes, created_at
                 """),
                 {
                     "merchant": merchant,

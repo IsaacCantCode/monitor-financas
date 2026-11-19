@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Income, Periodo, obterRendimentos, criarRendimento, atualizarRendimento, apagarRendimento } from "@/lib/api";
+import { Income, Periodo, obterRendimentos, criarRendimento, atualizarRendimento, apagarRendimento, obterContas, Account } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import AccountSelector from "@/components/AccountSelector";
 
 const INCOME_CATEGORIES = ["Salário", "Freelance", "Investimentos", "Rendas", "Outros"] as const;
 const FREQUENCIES = ["mensal", "anual", "pontual"] as const;
@@ -14,6 +15,7 @@ export default function RendimentosPage() {
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [contas, setContas] = useState<Account[]>([]);
   const [formData, setFormData] = useState<Omit<Income, "id" | "created_at">>({
     source: "",
     amount: 0,
@@ -22,6 +24,7 @@ export default function RendimentosPage() {
     income_date: "",
     category: "Salário",
     notes: "",
+    account_id: null,
   });
   const [initialized, setInitialized] = useState(false);
 
@@ -37,8 +40,12 @@ export default function RendimentosPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await obterRendimentos(periodo);
+      const [data, contasData] = await Promise.all([
+        obterRendimentos(periodo),
+        obterContas(),
+      ]);
       setRendimentos(data);
+      setContas(contasData);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao carregar rendimentos");
     } finally {
@@ -77,6 +84,7 @@ export default function RendimentosPage() {
       income_date: income.income_date,
       category: income.category,
       notes: income.notes || "",
+      account_id: income.account_id,
     });
     setShowForm(true);
   };
@@ -100,6 +108,7 @@ export default function RendimentosPage() {
       income_date: new Date().toISOString().split("T")[0],
       category: "Salário",
       notes: "",
+      account_id: null,
     });
   };
 
@@ -116,6 +125,12 @@ export default function RendimentosPage() {
     anual: "Anual",
     pontual: "Pontual",
   };
+
+  function getAccountName(accountId: string | null): string {
+    if (!accountId) return "💵 Dinheiro";
+    const conta = contas.find(c => c.id === accountId);
+    return conta ? conta.name : "Conta desconhecida";
+  }
 
   return (
     <div className="space-y-6">
@@ -188,7 +203,10 @@ export default function RendimentosPage() {
                           {frequencyLabels[income.frequency]}
                         </span>
                       </div>
-                      <p className="text-sm text-slate-500 mt-1">{income.income_date}</p>
+                      <p className="text-sm text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
+                        <span>{income.income_date}</span>
+                        <span className="text-slate-400">{getAccountName(income.account_id)}</span>
+                      </p>
                       {income.notes && <p className="text-sm text-slate-400 mt-1 truncate">{income.notes}</p>}
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
@@ -226,6 +244,7 @@ export default function RendimentosPage() {
                     <th className="px-4 py-3 text-left text-xs font-medium text-slate-600 uppercase tracking-wider">Fonte</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-slate-600 uppercase tracking-wider">Categoria</th>
                     <th className="px-4 py-3 text-left text-xs font-medium text-slate-600 uppercase tracking-wider">Frequência</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-slate-600 uppercase tracking-wider">Conta</th>
                     <th className="px-4 py-3 text-right text-xs font-medium text-slate-600 uppercase tracking-wider">Valor</th>
                     <th className="px-4 py-3 text-right text-xs font-medium text-slate-600 uppercase tracking-wider">Ações</th>
                   </tr>
@@ -241,6 +260,7 @@ export default function RendimentosPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-sm text-slate-600 capitalize">{frequencyLabels[income.frequency]}</td>
+                      <td className="px-4 py-3 text-sm text-slate-600 hidden md:table-cell">{getAccountName(income.account_id)}</td>
                       <td className="px-4 py-3 text-sm text-slate-900 font-medium text-right text-green-700">
                         {formatCurrency(income.amount)}
                       </td>
@@ -353,6 +373,13 @@ export default function RendimentosPage() {
                   </select>
                 </div>
               </div>
+
+              <AccountSelector
+                contas={contas}
+                value={formData.account_id}
+                onChange={(accountId) => setFormData({ ...formData, account_id: accountId })}
+                label="Conta (opcional)"
+              />
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Notas</label>

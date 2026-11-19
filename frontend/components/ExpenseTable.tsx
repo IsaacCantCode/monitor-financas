@@ -3,7 +3,7 @@
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { formatCurrency } from "@/lib/format";
-import { Expense } from "@/lib/api";
+import { Expense, Account } from "@/lib/api";
 
 const CATEGORY_COLORS: Record<string, string> = {
   Alimentação: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300",
@@ -20,9 +20,16 @@ interface ExpenseTableProps {
   loading: boolean;
   onEdit: (expense: Expense) => void;
   onDelete: (expense: Expense) => void;
+  contas: Account[];
 }
 
-export default function ExpenseTable({ expenses, loading, onEdit, onDelete }: ExpenseTableProps) {
+function getAccountName(contas: Account[], accountId: string | null): string {
+  if (!accountId) return "💵 Dinheiro";
+  const conta = contas.find(c => c.id === accountId);
+  return conta ? conta.name : "Conta desconhecida";
+}
+
+export default function ExpenseTable({ expenses, loading, onEdit, onDelete, contas }: ExpenseTableProps) {
   // Skeleton rows
   const skeletons = Array.from({ length: 5 });
 
@@ -66,6 +73,7 @@ export default function ExpenseTable({ expenses, loading, onEdit, onDelete }: Ex
               <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Data</th>
               <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Merchant</th>
               <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Categoria</th>
+              <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Conta</th>
               <th className="text-right px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Valor</th>
               <th className="text-right px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Ações</th>
             </tr>
@@ -76,13 +84,25 @@ export default function ExpenseTable({ expenses, loading, onEdit, onDelete }: Ex
                 <td className="px-4 py-3 text-sm text-gray-900 dark:text-white whitespace-nowrap">
                   {format(new Date(expense.expense_date), "dd/MM/yyyy", { locale: ptBR })}
                 </td>
-                <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white max-w-xs truncate">
+                <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white max-w-xs truncate relative">
                   {expense.merchant}
+                  {expense.notes && (
+                    <span className="ml-2 inline-flex items-center justify-center w-5 h-5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-help"
+                          title={expense.notes.length > 100 ? expense.notes.substring(0, 100) + "..." : expense.notes}
+                          aria-label={`Nota: ${expense.notes}`}>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                    </span>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${CATEGORY_COLORS[expense.category] || CATEGORY_COLORS.Outros}`}>
                     {expense.category}
                   </span>
+                </td>
+                <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400 hidden sm:table-cell">
+                  {getAccountName(contas, expense.account_id)}
                 </td>
                 <td className="px-4 py-3 text-sm font-mono text-gray-900 dark:text-white text-right">
                   {formatCurrency(expense.amount)}
@@ -123,12 +143,22 @@ export default function ExpenseTable({ expenses, loading, onEdit, onDelete }: Ex
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-medium text-gray-900 dark:text-white truncate">{expense.merchant}</span>
+                  {expense.notes && (
+                    <span className="inline-flex items-center justify-center w-5 h-5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-help"
+                          title={expense.notes.length > 100 ? expense.notes.substring(0, 100) + "..." : expense.notes}
+                          aria-label={`Nota: ${expense.notes}`}>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                      </svg>
+                    </span>
+                  )}
                   <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${CATEGORY_COLORS[expense.category] || CATEGORY_COLORS.Outros}`}>
                     {expense.category}
                   </span>
                 </div>
-                <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                  {format(new Date(expense.expense_date), "dd/MM/yyyy", { locale: ptBR })}
+                <div className="mt-1 text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2 flex-wrap">
+                  <span>{format(new Date(expense.expense_date), "dd/MM/yyyy", { locale: ptBR })}</span>
+                  <span className="text-gray-400">{getAccountName(contas, expense.account_id)}</span>
                 </div>
               </div>
               <div className="flex items-center gap-4 shrink-0">

@@ -21,6 +21,7 @@ import {
   listarDespesas,
   editarDespesa,
   apagarDespesa,
+  obterContas,
   ResumoFinanceiro,
   AccountsSummary,
   Periodo,
@@ -28,6 +29,7 @@ import {
   RecurringExpenseSummary,
   Expense,
   ExpenseFilters as ExpenseFiltersType,
+  Account,
 } from "@/lib/api";
 
 const PERIODOS: { value: Periodo; label: string }[] = [
@@ -68,22 +70,27 @@ export default function DashboardPage() {
     source: undefined,
   });
 
+  // Contas state
+  const [contas, setContas] = useState<Account[]>([]);
+
   // Modals
   const [expenseToEdit, setExpenseToEdit] = useState<Expense | null>(null);
   const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
 
   const carregarDashboard = useCallback(async () => {
     try {
-      const [resumoData, contasData, historicoData, despesasFixasData] = await Promise.all([
+      const [resumoData, contasData, historicoData, despesasFixasData, contasList] = await Promise.all([
         obterResumoFinanceiro(periodo),
         obterResumoContas(),
         obterResumoHistorico(6),
         obterResumoDespesasFixas(),
+        obterContas(),
       ]);
       setResumo(resumoData);
       setContasSummary(contasData);
       setHistorico(historicoData);
       setDespesasFixasSummary(despesasFixasData);
+      setContas(contasList);
       setErro(null);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao carregar o dashboard.");
@@ -102,7 +109,7 @@ export default function DashboardPage() {
     }
   }, [expenseFilters]);
 
-  const handleEdit = useCallback(async (expense: Expense, dados: { merchant: string; amount: number; expense_date: string; category: string }) => {
+  const handleEdit = useCallback(async (expense: Expense, dados: { merchant: string; amount: number; expense_date: string; category: string; account_id: string | null; notes: string | null }) => {
     try {
       await editarDespesa(expense.id, dados);
       toast.success("Despesa atualizada");
@@ -115,7 +122,7 @@ export default function DashboardPage() {
   }, [carregarDashboard, carregarDespesas]);
 
   // Wrapper para o EditExpenseModal que espera (id, dados)
-  const handleEditWrapper = useCallback(async (id: string, dados: { merchant: string; amount: number; expense_date: string; category: string }) => {
+  const handleEditWrapper = useCallback(async (id: string, dados: { merchant: string; amount: number; expense_date: string; category: string; account_id: string | null; notes: string | null }) => {
     const expense = expenses.find(e => e.id === id);
     if (!expense) throw new Error("Despesa não encontrada");
     await handleEdit(expense, dados);
@@ -226,6 +233,7 @@ export default function DashboardPage() {
               loading={loadingExpenses}
               onEdit={setExpenseToEdit}
               onDelete={setExpenseToDelete}
+              contas={contas}
             />
 
             {/* Load more button - placeholder for future pagination */}

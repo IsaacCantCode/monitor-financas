@@ -10,6 +10,8 @@ export type Expense = {
   category: string;
   source: "foto" | "texto" | "chat" | "extrato";
   raw_input: string | null;
+  account_id: string | null;
+  notes: string | null;
   created_at: string;
 };
 
@@ -22,6 +24,7 @@ export type Income = {
   income_date: string;
   category: "Salário" | "Freelance" | "Investimentos" | "Rendas" | "Outros";
   notes: string | null;
+  account_id: string | null;
   created_at: string;
 };
 
@@ -29,7 +32,8 @@ export type Account = {
   id: string;
   name: string;
   type: "corrente" | "poupanca" | "investimento" | "credito";
-  balance: number;
+  balance_inicial: number;
+  saldo_atual: number;
   currency: string;
   is_asset: boolean;
   updated_at: string;
@@ -93,6 +97,24 @@ export type HistoricalMonth = {
 
 export type ResumoHistorico = {
   meses: HistoricalMonth[];
+};
+
+export type AccountSummaryItem = {
+  id: string;
+  name: string;
+  type: string;
+  balance_inicial: number;
+  total_rendimentos: number;
+  total_despesas: number;
+  saldo_atual: number;
+  is_asset: boolean;
+};
+
+export type AccountSummary = {
+  contas: AccountSummaryItem[];
+  total_ativos: number;
+  total_passivos: number;
+  patrimonio_liquido: number;
 };
 
 export type AccountsSummary = {
@@ -194,11 +216,18 @@ export async function me(): Promise<User | null> {
 }
 
 // --- Despesas ---
-export function criarDespesaTexto(texto: string): Promise<Expense> {
+export interface CriarDespesaTextoData {
+  texto: string;
+  account_id?: string | null;
+  notes?: string | null;
+}
+
+export function criarDespesaTexto(data: CriarDespesaTextoData | string): Promise<Expense> {
+  const payload = typeof data === "string" ? { texto: data } : data;
   return request<Expense>("/expenses/texto", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ texto }),
+    body: JSON.stringify(payload),
   });
 }
 
@@ -221,6 +250,7 @@ export interface ExpenseFilters {
   periodo?: Periodo;
   search?: string;
   source?: string;
+  account_id?: string;
 }
 
 export function listarDespesas(filtros: ExpenseFilters = {}): Promise<Expense[]> {
@@ -240,6 +270,8 @@ export interface ExpenseUpdateData {
   amount?: number;
   expense_date?: string;
   category?: string;
+  account_id?: string | null;
+  notes?: string | null;
 }
 
 export function editarDespesa(id: string, dados: ExpenseUpdateData): Promise<Expense> {
@@ -280,7 +312,7 @@ export function apagarRendimento(id: string): Promise<void> {
 }
 
 // --- Contas ---
-export function criarConta(data: Omit<Account, "id" | "updated_at">): Promise<Account> {
+export function criarConta(data: Omit<Account, "id" | "updated_at" | "saldo_atual">): Promise<Account> {
   return request<Account>("/accounts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -292,7 +324,7 @@ export function obterContas(): Promise<Account[]> {
   return request<Account[]>("/accounts");
 }
 
-export function atualizarConta(id: string, data: Partial<Account>): Promise<Account> {
+export function atualizarConta(id: string, data: Partial<Omit<Account, "id" | "updated_at" | "saldo_atual">>): Promise<Account> {
   return request<Account>(`/accounts/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -304,7 +336,11 @@ export function apagarConta(id: string): Promise<void> {
   return request<void>(`/accounts/${id}`, { method: "DELETE" });
 }
 
-export function obterResumoContas(): Promise<AccountsSummary> {
+export function obterResumoContas(): Promise<AccountSummary> {
+  return request<AccountSummary>("/accounts/summary");
+}
+
+export function obterResumoContasSimples(): Promise<AccountsSummary> {
   return request<AccountsSummary>("/accounts/summary");
 }
 

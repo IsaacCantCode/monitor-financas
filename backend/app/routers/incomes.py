@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.deps import get_current_user
 from app.schemas import IncomeCreate, IncomeOut
+from uuid import UUID
 
 router = APIRouter(prefix="/incomes", tags=["rendimentos"])
 
@@ -25,6 +26,7 @@ def _serialize(row) -> dict[str, Any]:
         "income_date": row.income_date,
         "category": row.category,
         "notes": row.notes,
+        "account_id": row.account_id,
         "created_at": row.created_at,
     }
 
@@ -35,11 +37,20 @@ def create_income(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
+    # Validar account_id se fornecido
+    if payload.account_id is not None:
+        account_exists = db.execute(
+            text("SELECT 1 FROM accounts WHERE id = :account_id AND user_id = :uid"),
+            {"account_id": str(payload.account_id), "uid": current_user["id"]},
+        ).first()
+        if not account_exists:
+            raise HTTPException(400, "Conta inválida")
+
     row = db.execute(
         text("""
-            INSERT INTO incomes (source, amount, currency, frequency, income_date, category, notes, user_id)
-            VALUES (:source, :amount, :currency, :frequency, :income_date, :category, :notes, :user_id)
-            RETURNING id, source, amount, currency, frequency, income_date, category, notes, created_at
+            INSERT INTO incomes (source, amount, currency, frequency, income_date, category, notes, user_id, account_id)
+            VALUES (:source, :amount, :currency, :frequency, :income_date, :category, :notes, :user_id, :account_id)
+            RETURNING id, source, amount, currency, frequency, income_date, category, notes, account_id, created_at
         """),
         {
             "source": payload.source,
@@ -50,6 +61,7 @@ def create_income(
             "category": payload.category,
             "notes": payload.notes,
             "user_id": str(current_user["id"]),
+            "account_id": str(payload.account_id) if payload.account_id else None,
         },
     ).mappings().one()
     db.commit()
@@ -82,7 +94,7 @@ def list_incomes(
 
     rows = db.execute(
         text(f"""
-            SELECT id, source, amount, currency, frequency, income_date, category, notes, created_at
+            SELECT id, source, amount, currency, frequency, income_date, category, notes, account_id, created_at
             FROM incomes
             {where_clause}
             ORDER BY income_date DESC, created_at DESC
@@ -100,6 +112,15 @@ def update_income(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
+    # Validar account_id se fornecido
+    if payload.account_id is not None:
+        account_exists = db.execute(
+            text("SELECT 1 FROM accounts WHERE id = :account_id AND user_id = :uid"),
+            {"account_id": str(payload.account_id), "uid": current_user["id"]},
+        ).first()
+        if not account_exists:
+            raise HTTPException(400, "Conta inválida")
+
     row = db.execute(
         text("""
             UPDATE incomes
@@ -109,9 +130,10 @@ def update_income(
                 frequency = :frequency,
                 income_date = :income_date,
                 category = :category,
-                notes = :notes
+                notes = :notes,
+                account_id = :account_id
             WHERE id = :id AND user_id = :uid
-            RETURNING id, source, amount, currency, frequency, income_date, category, notes, created_at
+            RETURNING id, source, amount, currency, frequency, income_date, category, notes, account_id, created_at
         """),
         {
             "id": str(income_id),
@@ -123,6 +145,7 @@ def update_income(
             "income_date": payload.income_date,
             "category": payload.category,
             "notes": payload.notes,
+            "account_id": str(payload.account_id) if payload.account_id else None,
         },
     ).mappings().first()
     if not row:
