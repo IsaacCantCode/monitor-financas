@@ -36,8 +36,8 @@ export default function Header({ onMenuClick }: HeaderProps) {
 
   return (
     <>
-      {/* Header */}
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200 dark:bg-gray-800 dark:border-gray-700">
+      {/* Header - z-50 to stay above overlay (z-40) */}
+      <header className="sticky top-0 z-50 bg-white border-b border-slate-200 dark:bg-gray-800 dark:border-gray-700">
         <div className="flex items-center justify-between px-4 h-14 mx-auto max-w-5xl">
           {/* Logo / Title */}
           <Link
@@ -80,7 +80,10 @@ export default function Header({ onMenuClick }: HeaderProps) {
 
           {/* Mobile Hamburger Button */}
           <button
-            onClick={onMenuClick}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMenuClick();
+            }}
             className="md:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 text-slate-700 dark:text-gray-300 transition-colors"
             aria-label="Abrir menu"
             aria-expanded={false}
