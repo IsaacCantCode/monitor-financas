@@ -1,13 +1,21 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/lib/api";
-import { clearUser } from "@/lib/auth";
+import { clearUser, getUser } from "@/lib/auth";
 import Sidebar from "./Sidebar";
 
 export default function Header() {
   const pathname = usePathname();
+  const [user, setUser] = useState<ReturnType<typeof getUser>>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    setUser(getUser());
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -22,8 +30,6 @@ export default function Header() {
     { href: "/contas", label: "Contas" },
     { href: "/despesas-fixas", label: "Despesas Fixas" },
   ];
-
-  const user = typeof window !== "undefined" ? JSON.parse(localStorage.getItem("monitor_user") || "null") : null;
 
   return (
     <>
@@ -54,7 +60,7 @@ export default function Header() {
                 {link.label}
               </Link>
             ))}
-            {user && (
+            {mounted && user && (
               <div className="flex items-center gap-3 ml-2">
                 <span className="text-sm text-slate-600 dark:text-gray-400 truncate max-w-[150px]" title={user.email}>
                   {user.email}

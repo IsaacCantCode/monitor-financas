@@ -73,8 +73,6 @@ export default function ChatAssistant() {
     { label: "Ajuda", msg: "O que podes fazer?" },
   ];
 
-  const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
-
   // Toggle Button - fixed to viewport
   const toggleButton = (
     <button

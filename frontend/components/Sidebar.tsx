@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/lib/api";
-import { clearUser } from "@/lib/auth";
+import { clearUser, getUser } from "@/lib/auth";
 
 const navItems = [
   { href: "/", label: "Registar" },
@@ -18,6 +18,12 @@ export default function Sidebar() {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [user, setUser] = useState<ReturnType<typeof getUser>>(null);
+
+  useEffect(() => {
+    setMounted(true);
+    setUser(getUser());
+  }, []);
 
   const handleLogout = async () => {
     await logout();
@@ -28,10 +34,7 @@ export default function Sidebar() {
 
   const onClose = () => setIsOpen(false);
 
-  const user = typeof window !== "undefined" ? JSON.parse(localStorage.getItem("monitor_user") || "null") : null;
-
   useEffect(() => {
-    setMounted(true);
     // Prevent body scroll when sidebar is open
     if (isOpen) {
       document.body.style.overflow = "hidden";
