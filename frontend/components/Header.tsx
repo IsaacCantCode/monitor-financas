@@ -5,9 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { logout } from "@/lib/api";
 import { clearUser, getUser } from "@/lib/auth";
-import Sidebar from "./Sidebar";
 
-export default function Header() {
+interface HeaderProps {
+  onMenuClick: () => void;
+}
+
+export default function Header({ onMenuClick }: HeaderProps) {
   const pathname = usePathname();
   const [user, setUser] = useState<ReturnType<typeof getUser>>(null);
   const [mounted, setMounted] = useState(false);
@@ -77,6 +80,7 @@ export default function Header() {
 
           {/* Mobile Hamburger Button */}
           <button
+            onClick={onMenuClick}
             className="md:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 text-slate-700 dark:text-gray-300 transition-colors"
             aria-label="Abrir menu"
             aria-expanded={false}
@@ -88,9 +92,6 @@ export default function Header() {
           </button>
         </div>
       </header>
-
-      {/* Mobile Sidebar */}
-      <Sidebar />
     </>
   );
 }

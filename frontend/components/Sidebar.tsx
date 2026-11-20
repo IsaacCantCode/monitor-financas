@@ -14,10 +14,14 @@ const navItems = [
   { href: "/despesas-fixas", label: "Despesas Fixas" },
 ] as const;
 
-export default function Sidebar() {
+interface SidebarProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export default function Sidebar({ open, onClose }: SidebarProps) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
   const [user, setUser] = useState<ReturnType<typeof getUser>>(null);
 
   useEffect(() => {
@@ -25,18 +29,9 @@ export default function Sidebar() {
     setUser(getUser());
   }, []);
 
-  const handleLogout = async () => {
-    await logout();
-    clearUser();
-    setIsOpen(false);
-    window.location.href = "/login";
-  };
-
-  const onClose = () => setIsOpen(false);
-
+  // Prevent body scroll when sidebar is open
   useEffect(() => {
-    // Prevent body scroll when sidebar is open
-    if (isOpen) {
+    if (open) {
       document.body.style.overflow = "hidden";
     } else {
       document.body.style.overflow = "";
@@ -44,40 +39,46 @@ export default function Sidebar() {
     return () => {
       document.body.style.overflow = "";
     };
-  }, [isOpen]);
+  }, [open]);
 
   // Close sidebar on escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) {
+      if (e.key === "Escape" && open) {
         onClose();
       }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [open, onClose]);
 
   if (!mounted) return null;
 
+  // Always render overlay + drawer; animate with translate-x
+  // Overlay: opacity-0 pointer-events-none when closed
+  // Drawer: translate-x-0 when open, -translate-x-full when closed
+
   return (
     <>
-      {/* Overlay */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/40 md:hidden"
-          onClick={onClose}
-          aria-hidden="true"
-        />
-      )}
+      {/* Overlay - always rendered, opacity controlled */}
+      <div
+        className={`fixed inset-0 z-40 bg-black/40 md:hidden transition-opacity duration-200 ${
+          open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+        }`}
+        onClick={onClose}
+        aria-hidden="true"
+      />
 
-      {/* Drawer */}
+      {/* Drawer - always rendered, transform controlled */}
       <aside
         className={`
           fixed top-0 left-0 z-50 h-full w-64 bg-white dark:bg-gray-800 shadow-xl
           transform transition-transform duration-200 ease-out md:hidden
-          ${isOpen ? "translate-x-0" : "-translate-x-full"}
+          ${open ? "translate-x-0" : "-translate-x-full"}
         `}
         aria-label="Menu de navegação"
+        role="dialog"
+        aria-modal={open}
       >
         <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-gray-700">
           <span className="font-semibold text-slate-900 dark:text-white">Menu</span>
@@ -116,7 +117,12 @@ export default function Sidebar() {
               </p>
             </div>
             <button
-              onClick={handleLogout}
+              onClick={async () => {
+                await logout();
+                clearUser();
+                onClose();
+                window.location.href = "/login";
+              }}
               className="w-full px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
             >
               Sair
