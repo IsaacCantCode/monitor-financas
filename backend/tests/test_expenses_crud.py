@@ -8,6 +8,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.conftest import unique_email
 
 
 def _register_and_login(client: TestClient, email: str, password: str = "segredo123") -> TestClient:
@@ -20,7 +21,7 @@ def _register_and_login(client: TestClient, email: str, password: str = "segredo
 def test_put_expense_updates_fields():
     """PUT atualiza merchant e amount → 200 + valores novos."""
     client = TestClient(app)
-    _register_and_login(client, "put1@test.pt")
+    _register_and_login(client, unique_email("put1"))
 
     # Criar despesa
     res = client.post("/api/expenses/texto", json={"texto": "Café 2.50€ alimentação"})
@@ -41,7 +42,7 @@ def test_put_expense_updates_fields():
 def test_put_expense_partial_update():
     """PUT só com amount não altera merchant."""
     client = TestClient(app)
-    _register_and_login(client, "put2@test.pt")
+    _register_and_login(client, unique_email("put2"))
 
     res = client.post("/api/expenses/texto", json={"texto": "Almoço 15€ alimentação"})
     expense_id = res.json()["id"]
@@ -57,7 +58,7 @@ def test_put_expense_partial_update():
 def test_put_expense_not_found():
     """PUT id inexistente → 404."""
     client = TestClient(app)
-    _register_and_login(client, "put3@test.pt")
+    _register_and_login(client, unique_email("put3"))
 
     fake_id = str(uuid4())
     res = client.put(f"/api/expenses/{fake_id}", json={"amount": "10.00"})
@@ -68,8 +69,8 @@ def test_put_expense_other_user_forbidden():
     """User B tenta editar despesa de User A → 404."""
     client_a = TestClient(app)
     client_b = TestClient(app)
-    _register_and_login(client_a, "put4a@test.pt")
-    _register_and_login(client_b, "put4b@test.pt")
+    _register_and_login(client_a, unique_email("put4a"))
+    _register_and_login(client_b, unique_email("put4b"))
 
     # A cria despesa
     res = client_a.post("/api/expenses/texto", json={"texto": "Lanche 3€ alimentação"})
@@ -83,7 +84,7 @@ def test_put_expense_other_user_forbidden():
 def test_get_expenses_filter_by_category():
     """GET com categoria filtra corretamente."""
     client = TestClient(app)
-    _register_and_login(client, "filter1@test.pt")
+    _register_and_login(client, unique_email("filter1"))
 
     client.post("/api/expenses/texto", json={"texto": "Café 2€ alimentação"})
     client.post("/api/expenses/texto", json={"texto": "Metro 3€ transporte"})
@@ -98,7 +99,7 @@ def test_get_expenses_filter_by_category():
 def test_get_expenses_filter_by_search():
     """GET com search filtra por merchant (case-insensitive)."""
     client = TestClient(app)
-    _register_and_login(client, "filter2@test.pt")
+    _register_and_login(client, unique_email("filter2"))
 
     # Criar despesas com merchant conhecido
     client.post("/api/expenses/texto", json={"texto": "Starbucks cafe 5€ alimentação"})
@@ -125,7 +126,7 @@ def test_get_expenses_filter_by_search():
 def test_get_expenses_filter_by_periodo():
     """GET com periodo=mensal filtra por data."""
     client = TestClient(app)
-    _register_and_login(client, "filter3@test.pt")
+    _register_and_login(client, unique_email("filter3"))
 
     # Despesa antiga (fora do período mensal)
     old_date = (date.today() - timedelta(days=60)).isoformat()
@@ -151,7 +152,7 @@ def test_get_expenses_filter_by_periodo():
 def test_get_expenses_pagination():
     """GET limite=1&offset=0 e offset=1 devolvem páginas diferentes."""
     client = TestClient(app)
-    _register_and_login(client, "page@test.pt")
+    _register_and_login(client, unique_email("page"))
 
     # Criar 3 despesas
     for i in range(3):
@@ -175,7 +176,7 @@ def test_get_expenses_pagination():
 def test_put_expense_invalid_amount():
     """PUT com amount <= 0 → 400/422."""
     client = TestClient(app)
-    _register_and_login(client, "put5@test.pt")
+    _register_and_login(client, unique_email("put5"))
 
     res = client.post("/api/expenses/texto", json={"texto": "Teste 10€ alimentação"})
     expense_id = res.json()["id"]
@@ -190,7 +191,7 @@ def test_put_expense_invalid_amount():
 def test_put_expense_invalid_category():
     """PUT com categoria inválida → 422 (Pydantic validation)."""
     client = TestClient(app)
-    _register_and_login(client, "put6@test.pt")
+    _register_and_login(client, unique_email("put6"))
 
     res = client.post("/api/expenses/texto", json={"texto": "Teste 10€ alimentação"})
     expense_id = res.json()["id"]
@@ -202,7 +203,7 @@ def test_put_expense_invalid_category():
 def test_put_expense_with_account_id():
     """PUT com account_id válido → atualiza account_id."""
     client = TestClient(app)
-    _register_and_login(client, "put7@test.pt")
+    _register_and_login(client, unique_email("put7"))
 
     # Criar conta
     conta_resp = client.post("/api/accounts", json={
@@ -228,7 +229,7 @@ def test_put_expense_with_account_id():
 def test_put_expense_with_notes():
     """PUT com notes → atualiza notes."""
     client = TestClient(app)
-    _register_and_login(client, "put8@test.pt")
+    _register_and_login(client, unique_email("put8"))
 
     res = client.post("/api/expenses/texto", json={"texto": "Teste 10€ alimentação"})
     expense_id = res.json()["id"]
@@ -241,7 +242,7 @@ def test_put_expense_with_notes():
 def test_get_expenses_filter_by_account_id():
     """GET com account_id filtra corretamente."""
     client = TestClient(app)
-    _register_and_login(client, "filter4@test.pt")
+    _register_and_login(client, unique_email("filter4"))
 
     # Criar 2 contas
     conta1_resp = client.post("/api/accounts", json={

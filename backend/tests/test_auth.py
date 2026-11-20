@@ -7,10 +7,12 @@ para validar o fluxo completo de auth JWT em httpOnly cookie.
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.conftest import unique_email
+
 
 def test_register_success(client: TestClient):
     """POST /api/auth/register cria user e devolve 201."""
-    email = "novo@test.pt"
+    email = unique_email("register")
     res = client.post("/api/auth/register", json={"email": email, "password": "segredo123"})
     assert res.status_code == 201
     data = res.json()
@@ -23,7 +25,7 @@ def test_register_success(client: TestClient):
 
 def test_register_duplicate_email(client: TestClient):
     """Segundo register com o mesmo email devolve 400."""
-    email = "dup@test.pt"
+    email = unique_email("dup")
     client.post("/api/auth/register", json={"email": email, "password": "segredo123"})
     res = client.post("/api/auth/register", json={"email": email, "password": "outra123"})
     assert res.status_code == 400
@@ -31,7 +33,7 @@ def test_register_duplicate_email(client: TestClient):
 
 def test_register_short_password(client: TestClient):
     """Password com menos de 8 chars devolve 400."""
-    res = client.post("/api/auth/register", json={"email": "short@test.pt", "password": "123"})
+    res = client.post("/api/auth/register", json={"email": unique_email("short"), "password": "123"})
     assert res.status_code == 400
 
 
@@ -43,7 +45,7 @@ def test_register_invalid_email(client: TestClient):
 
 def test_login_success(client: TestClient):
     """Login válido devolve 200 + Set-Cookie httpOnly."""
-    email = "login@test.pt"
+    email = unique_email("login")
     client.post("/api/auth/register", json={"email": email, "password": "segredo123"})
     res = client.post("/api/auth/login", data={"username": email, "password": "segredo123"})
     assert res.status_code == 200
@@ -57,7 +59,7 @@ def test_login_success(client: TestClient):
 
 def test_login_wrong_password(client: TestClient):
     """Password errada devolve 401."""
-    email = "wrong@test.pt"
+    email = unique_email("wrong")
     client.post("/api/auth/register", json={"email": email, "password": "segredo123"})
     res = client.post("/api/auth/login", data={"username": email, "password": "errada"})
     assert res.status_code == 401
@@ -71,7 +73,7 @@ def test_login_unknown_email(client: TestClient):
 
 def test_me_with_valid_cookie(client: TestClient):
     """GET /api/auth/me com cookie válido devolve o user."""
-    email = "me@test.pt"
+    email = unique_email("me")
     client.post("/api/auth/register", json={"email": email, "password": "segredo123"})
     client.post("/api/auth/login", data={"username": email, "password": "segredo123"})
     res = client.get("/api/auth/me")
@@ -87,7 +89,7 @@ def test_me_without_cookie(client: TestClient):
 
 def test_logout_clears_cookie(client: TestClient):
     """POST /api/auth/logout apaga o cookie e /me passa a devolver 401."""
-    email = "logout@test.pt"
+    email = unique_email("logout")
     client.post("/api/auth/register", json={"email": email, "password": "segredo123"})
     client.post("/api/auth/login", data={"username": email, "password": "segredo123"})
     assert client.get("/api/auth/me").status_code == 200

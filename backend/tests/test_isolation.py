@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from tests.conftest import unique_email
 
 
 @pytest.fixture
@@ -35,8 +36,8 @@ def _register_and_login(client: TestClient, email: str, password: str = "segredo
 
 def test_expenses_isolated_between_users(client_a: TestClient, client_b: TestClient):
     """User A cria despesa, User B não vê."""
-    _register_and_login(client_a, "alice@test.pt")
-    _register_and_login(client_b, "bob@test.pt")
+    _register_and_login(client_a, unique_email("alice1"))
+    _register_and_login(client_b, unique_email("bob1"))
 
     # A cria despesa
     res = client_a.post("/api/expenses/texto", json={"texto": "Café 2€ alimentação"})
@@ -53,8 +54,8 @@ def test_expenses_isolated_between_users(client_a: TestClient, client_b: TestCli
 
 def test_delete_other_user_expense_forbidden(client_a: TestClient, client_b: TestClient):
     """User B não consegue apagar despesa de User A."""
-    _register_and_login(client_a, "alice2@test.pt")
-    _register_and_login(client_b, "bob2@test.pt")
+    _register_and_login(client_a, unique_email("alice2"))
+    _register_and_login(client_b, unique_email("bob2"))
 
     # A cria despesa
     res = client_a.post("/api/expenses/texto", json={"texto": "Almoço 15€ alimentação"})
@@ -71,8 +72,8 @@ def test_delete_other_user_expense_forbidden(client_a: TestClient, client_b: Tes
 
 def test_summary_isolated(client_a: TestClient, client_b: TestClient):
     """User B não vê totais de despesas de User A no /resumo."""
-    _register_and_login(client_a, "alice3@test.pt")
-    _register_and_login(client_b, "bob3@test.pt")
+    _register_and_login(client_a, unique_email("alice3"))
+    _register_and_login(client_b, unique_email("bob3"))
 
     # A cria 2 despesas
     client_a.post("/api/expenses/texto", json={"texto": "Café 2€ alimentação"})
@@ -89,8 +90,8 @@ def test_summary_isolated(client_a: TestClient, client_b: TestClient):
 
 def test_income_isolated(client_a: TestClient, client_b: TestClient):
     """User A cria rendimento, User B não vê."""
-    _register_and_login(client_a, "alice4@test.pt")
-    _register_and_login(client_b, "bob4@test.pt")
+    _register_and_login(client_a, unique_email("alice4"))
+    _register_and_login(client_b, unique_email("bob4"))
 
     client_a.post("/api/incomes", json={
         "source": "Salário",

@@ -17,12 +17,14 @@ def client(monkeypatch):
     def fake_db():
         yield None  # a base de dados é substituída por _save no teste
 
-    def fake_save(db, extracted, source, raw_input, user_id):
+    def fake_save(db, extracted, source, raw_input, user_id, account_id=None, notes=None):
         return {
             "id": str(uuid4()), "merchant": extracted.merchant, "amount": extracted.amount,
             "currency": "EUR", "expense_date": extracted.expense_date.isoformat(),
             "category": extracted.category, "source": source,
             "created_at": "2026-11-15T10:00:00+00:00",
+            "account_id": account_id,
+            "notes": notes,
         }
 
     app.dependency_overrides[get_db] = fake_db
@@ -37,12 +39,14 @@ def auth_client(monkeypatch):
     def fake_db():
         yield None
 
-    def fake_save(db, extracted, source, raw_input, user_id):
+    def fake_save(db, extracted, source, raw_input, user_id, account_id=None, notes=None):
         return {
             "id": str(uuid4()), "merchant": extracted.merchant, "amount": extracted.amount,
             "currency": "EUR", "expense_date": extracted.expense_date.isoformat(),
             "category": extracted.category, "source": source,
             "created_at": "2026-11-15T10:00:00+00:00",
+            "account_id": account_id,
+            "notes": notes,
         }
 
     # Mock get_current_user para devolver um utilizador fixo
