@@ -51,6 +51,42 @@ class ExpenseOut(BaseModel):
     created_at: datetime
 
 
+# =============================================================================
+# FASE 4 — PREVIEW / CONFIRM / DUPLICADOS
+# =============================================================================
+
+class ExpensePreviewOut(BaseModel):
+    """Dados extraídos da IA para revisão do utilizador (não gravados na BD)."""
+    merchant: str
+    amount: Decimal
+    currency: str
+    expense_date: date
+    category: str
+    source: str  # foto|texto
+    raw_input: str | None = None
+    duplicates: list[ExpenseOut] = []  # despesas semelhantes encontradas
+    warning: str | None = None  # mensagem se duplicado
+
+
+class ExpenseConfirmIn(BaseModel):
+    """Dados para confirmação e gravação da despesa."""
+    merchant: str = Field(min_length=1, max_length=200)
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    currency: str = Field(default="EUR", pattern="^EUR$")
+    expense_date: date
+    category: Literal["Alimentação", "Transporte", "Saúde", "Lazer", "Casa", "Compras", "Outros"]
+    account_id: UUID | None = None
+    notes: str | None = None
+    source: str  # foto|texto|chat|extrato
+    raw_input: str | None = None
+
+
+class DuplicateCheckOut(BaseModel):
+    """Resultado da verificação de duplicados."""
+    duplicates: list[ExpenseOut]
+    count: int
+
+
 class ExpenseUpdate(BaseModel):
     merchant: str | None = Field(default=None, min_length=1, max_length=200)
     amount: Decimal | None = Field(default=None, gt=0, max_digits=10, decimal_places=2)

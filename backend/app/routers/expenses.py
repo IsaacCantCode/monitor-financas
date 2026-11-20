@@ -14,7 +14,15 @@ from app.ai import AIExtractionError, extract_from_image, extract_from_text
 from app.config import settings
 from app.db import get_db
 from app.deps import get_current_user
-from app.schemas import ExpenseExtract, ExpenseOut, ExpenseUpdate, TextExpenseIn
+from app.schemas import (
+    DuplicateCheckOut,
+    ExpenseConfirmIn,
+    ExpenseExtract,
+    ExpenseOut,
+    ExpensePreviewOut,
+    ExpenseUpdate,
+    TextExpenseIn,
+)
 from uuid import UUID
 
 router = APIRouter()
@@ -66,12 +74,89 @@ def _save(db: Session, extracted: ExpenseExtract, source: str, raw_input: str | 
     return dict(row)
 
 
-@router.post("/foto", status_code=201, response_model=ExpenseOut)
+def _find_duplicates(
+    db: Session,
+    user_id: UUID,
+    merchant: str,
+    amount: Decimal,
+    expense_date: date,
+) -> list[dict[str, Any]]:
+    """
+    Procura despesas semelhantes do utilizador.
+    Critérios:
+    - merchant: match parcial case-insensitive (qualquer direção)
+    - amount: dentro de ±5%
+    - expense_date: dentro de ±3 dias
+    Devolve até 5 resultados, ordenados por proximidade de data.
+    """
+    amount_lo = amount * Decimal("0.95")
+    amount_hi = amount * Decimal("1.05")
+
+    # Calcular datas ±3 dias no Python
+    from datetime import timedelta
+    date_lo = expense_date - timedelta(days=3)
+    date_hi = expense_date + timedelta(days=3)
+
+    # Construir padrões ILIKE em Python
+    merchant_pattern = f"%{merchant}%"
+
+    rows = db.execute(
+        text("""
+            SELECT id, merchant, amount, currency, expense_date, category, source, raw_input, account_id, notes, created_at
+            FROM expenses
+            WHERE user_id = :uid
+              AND merchant ILIKE :merchant_pattern
+              AND amount BETWEEN :amount_lo AND :amount_hi
+              AND expense_date BETWEEN :date_lo AND :date_hi
+            ORDER BY ABS(expense_date - :date) ASC
+            LIMIT 5
+        """),
+        {
+            "uid": str(user_id),
+            "merchant_pattern": merchant_pattern,
+            "amount_lo": amount_lo,
+            "amount_hi": amount_hi,
+            "date_lo": date_lo,
+            "date_hi": date_hi,
+            "date": expense_date,
+        },
+    ).mappings().all()
+    return [dict(row) for row in rows]
+
+
+def _build_preview(
+    extracted: ExpenseExtract,
+    source: str,
+    raw_input: str | None,
+    duplicates: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Constrói o objeto ExpensePreviewOut a partir dos dados extraídos e duplicados."""
+    warning = None
+    if duplicates:
+        warning = f"⚠️ Encontrámos {len(duplicates)} despesa(s) semelhante(s). Confirma que não é duplicado."
+    return {
+        "merchant": extracted.merchant,
+        "amount": extracted.amount,
+        "currency": extracted.currency,
+        "expense_date": extracted.expense_date,
+        "category": extracted.category,
+        "source": source,
+        "raw_input": raw_input,
+        "duplicates": duplicates,
+        "warning": warning,
+    }
+
+
+@router.post("/foto", status_code=201, response_model=ExpenseOut, deprecated=True)
 def create_from_photo(
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
+    """
+    DEPRECATED: usar /api/expenses/preview/foto + /api/expenses/confirm.
+    Mantido para compatibilidade. Será removido em versão futura.
+    """
     if file.content_type not in ALLOWED_TYPES:
         raise HTTPException(400, "Formato não suportado. Usa JPG, PNG ou WEBP.")
 
@@ -88,12 +173,16 @@ def create_from_photo(
     return _save(db, extracted, source="foto", raw_input=None, user_id=current_user["id"])
 
 
-@router.post("/texto", status_code=201, response_model=ExpenseOut)
+@router.post("/texto", status_code=201, response_model=ExpenseOut, deprecated=True)
 def create_from_text(
     payload: TextExpenseIn,
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_user),
 ) -> dict[str, Any]:
+    """
+    DEPRECATED: usar /api/expenses/preview/texto + /api/expenses/confirm.
+    Mantido para compatibilidade. Será removido em versão futura.
+    """
     try:
         extracted = extract_from_text(payload.texto)
     except AIExtractionError as exc:
@@ -113,6 +202,158 @@ def create_from_text(
         extracted,
         source="texto",
         raw_input=payload.texto,
+        user_id=current_user["id"],
+        account_id=payload.account_id,
+        notes=payload.notes,
+    )
+
+
+# =============================================================================
+# FASE 4 — PREVIEW / CONFIRM / DUPLICADOS
+# =============================================================================
+
+@router.post("/preview/texto", response_model=ExpensePreviewOut)
+def preview_from_text(
+    payload: TextExpenseIn,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    """
+    Preview de despesa por texto: extrai dados via IA, verifica duplicados,
+    NÃO grava na BD. O utilizador revê e confirma via POST /confirm.
+    """
+    if not payload.texto or not payload.texto.strip():
+        raise HTTPException(400, "Texto não pode ser vazio")
+    if len(payload.texto) > 500:
+        raise HTTPException(400, "Texto demasiado longo (máx. 500 caracteres)")
+
+    try:
+        extracted = extract_from_text(payload.texto)
+    except AIExtractionError as exc:
+        raise HTTPException(422, str(exc))
+
+    # Validar account_id se fornecido
+    if payload.account_id is not None:
+        account_exists = db.execute(
+            text("SELECT 1 FROM accounts WHERE id = :account_id AND user_id = :uid"),
+            {"account_id": str(payload.account_id), "uid": current_user["id"]},
+        ).first()
+        if not account_exists:
+            raise HTTPException(400, "Conta inválida")
+
+    # Verificar duplicados
+    duplicates = _find_duplicates(
+        db,
+        current_user["id"],
+        extracted.merchant,
+        extracted.amount,
+        extracted.expense_date,
+    )
+
+    return _build_preview(extracted, source="texto", raw_input=payload.texto, duplicates=duplicates)
+
+
+@router.post("/preview/foto", response_model=ExpensePreviewOut)
+def preview_from_photo(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    """
+    Preview de despesa por foto: extrai dados via IA, verifica duplicados,
+    NÃO grava na BD. O utilizador revê e confirma via POST /confirm.
+    """
+    if file.content_type not in ALLOWED_TYPES:
+        raise HTTPException(400, "Formato não suportado. Usa JPG, PNG ou WEBP.")
+
+    data = file.file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(413, f"Ficheiro demasiado grande. Máximo {settings.max_upload_mb} MB.")
+
+    try:
+        extracted = extract_from_image(data, file.content_type)
+    except AIExtractionError as exc:
+        raise HTTPException(422, str(exc))
+
+    # Verificar duplicados
+    duplicates = _find_duplicates(
+        db,
+        current_user["id"],
+        extracted.merchant,
+        extracted.amount,
+        extracted.expense_date,
+    )
+
+    return _build_preview(extracted, source="foto", raw_input=None, duplicates=duplicates)
+
+
+@router.get("/check-duplicate", response_model=DuplicateCheckOut)
+def check_duplicate(
+    merchant: str = Query(...),
+    amount: Decimal = Query(...),
+    expense_date: date = Query(...),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    """
+    Verifica duplicados para os parâmetros dados.
+    Útil para o frontend re-verificar antes do confirm (user pode ter editado campos).
+    """
+    duplicates = _find_duplicates(
+        db,
+        current_user["id"],
+        merchant,
+        amount,
+        expense_date,
+    )
+    return {"duplicates": duplicates, "count": len(duplicates)}
+
+
+@router.post("/confirm", status_code=201, response_model=ExpenseOut)
+def confirm_expense(
+    payload: ExpenseConfirmIn,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    """
+    Confirma e grava a despesa após revisão do utilizador.
+    Não bloqueia se houver duplicados (o user já viu o warning no preview).
+    """
+    # Validar account_id se fornecido
+    if payload.account_id is not None:
+        account_exists = db.execute(
+            text("SELECT 1 FROM accounts WHERE id = :account_id AND user_id = :uid"),
+            {"account_id": str(payload.account_id), "uid": current_user["id"]},
+        ).first()
+        if not account_exists:
+            raise HTTPException(400, "Conta inválida")
+
+    # Opcional: verificar duplicados e logar warning (não bloquear)
+    duplicates = _find_duplicates(
+        db,
+        current_user["id"],
+        payload.merchant,
+        payload.amount,
+        payload.expense_date,
+    )
+    if duplicates:
+        import logging
+        logging.warning(f"User {current_user['id']} confirmed expense with {len(duplicates)} potential duplicates")
+
+    # Construir ExpenseExtract para reutilizar _save
+    extracted = ExpenseExtract(
+        merchant=payload.merchant,
+        amount=payload.amount,
+        currency=payload.currency,
+        expense_date=payload.expense_date,
+        category=payload.category,
+    )
+
+    return _save(
+        db,
+        extracted,
+        source=payload.source,
+        raw_input=payload.raw_input,
         user_id=current_user["id"],
         account_id=payload.account_id,
         notes=payload.notes,

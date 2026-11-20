@@ -15,6 +15,35 @@ export type Expense = {
   created_at: string;
 };
 
+export type ExpensePreview = {
+  merchant: string;
+  amount: number;
+  currency: string;
+  expense_date: string;
+  category: string;
+  source: string;
+  raw_input: string | null;
+  duplicates: Expense[];
+  warning: string | null;
+};
+
+export type DuplicateCheck = {
+  duplicates: Expense[];
+  count: number;
+};
+
+export type ExpenseConfirmData = {
+  merchant: string;
+  amount: number;
+  currency: string;
+  expense_date: string;
+  category: string;
+  account_id: string | null;
+  notes: string | null;
+  source: string;
+  raw_input: string | null;
+};
+
 export type Income = {
   id: string;
   source: string;
@@ -284,6 +313,34 @@ export function editarDespesa(id: string, dados: ExpenseUpdateData): Promise<Exp
 
 export function apagarDespesa(id: string): Promise<void> {
   return request<void>(`/expenses/${id}`, { method: "DELETE" });
+}
+
+// --- FASE 4: Preview / Confirm / Duplicados ---
+export function previewDespesaTexto(texto: string): Promise<ExpensePreview> {
+  return request<ExpensePreview>("/expenses/preview/texto", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ texto }),
+  });
+}
+
+export function previewDespesaFoto(file: File): Promise<ExpensePreview> {
+  const form = new FormData();
+  form.append("file", file);
+  return request<ExpensePreview>("/expenses/preview/foto", { method: "POST", body: form });
+}
+
+export function verificarDuplicado(merchant: string, amount: number, expense_date: string): Promise<DuplicateCheck> {
+  const params = new URLSearchParams({ merchant, amount: String(amount), expense_date });
+  return request<DuplicateCheck>(`/expenses/check-duplicate?${params.toString()}`);
+}
+
+export function confirmarDespesa(data: ExpenseConfirmData): Promise<Expense> {
+  return request<Expense>("/expenses/confirm", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
 }
 
 // --- Rendimentos ---

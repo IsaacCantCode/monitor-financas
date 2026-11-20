@@ -1,86 +1,179 @@
 "use client";
 
 import { FormEvent, useState, useEffect } from "react";
-import { criarDespesaFoto, criarDespesaTexto, Expense, obterContas, Account } from "@/lib/api";
+import {
+  criarDespesaFoto,
+  criarDespesaTexto,
+  Expense,
+  obterContas,
+  Account,
+  previewDespesaTexto,
+  previewDespesaFoto,
+  confirmarDespesa,
+  ExpensePreview,
+  ExpenseConfirmData
+} from "@/lib/api";
 import AccountSelector from "./AccountSelector";
+import ExpensePreviewForm from "./ExpensePreviewForm";
+import { toast } from "sonner";
 
 const CATEGORIES = ["Alimentação", "Transporte", "Saúde", "Lazer", "Casa", "Compras", "Outros"];
 
 type Props = { onCreated: (expense: Expense) => void };
 
+type Mode = "texto" | "foto" | "manual";
+type State = "idle" | "extracting" | "review" | "confirming";
+
 export default function ExpenseForm({ onCreated }: Props) {
-  const [modo, setModo] = useState<"texto" | "foto" | "manual">("texto");
+  const [modo, setModo] = useState<Mode>("texto");
   const [texto, setTexto] = useState("");
   const [ficheiro, setFicheiro] = useState<File | null>(null);
-  const [carregando, setCarregando] = useState(false);
+  const [state, setState] = useState<State>("idle");
   const [erro, setErro] = useState<string | null>(null);
   const [contas, setContas] = useState<Account[]>([]);
-  const [showAccountNotes, setShowAccountNotes] = useState(false);
+  const [preview, setPreview] = useState<ExpensePreview | null>(null);
 
-  // Manual form fields
+  // Manual form fields (for "manual" mode)
   const [merchant, setMerchant] = useState("");
   const [amount, setAmount] = useState("");
   const [expense_date, setExpenseDate] = useState("");
   const [category, setCategory] = useState("");
-  const [account_id, setAccountId] = useState<string | null>(null);
-  const [notes, setNotes] = useState("");
 
   // Load accounts on mount
   useEffect(() => {
     obterContas().then(setContas).catch(() => {});
   }, []);
 
-  async function submeter(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // Reset form to idle state
+  function resetToIdle() {
+    setPreview(null);
+    setState("idle");
+    setTexto("");
+    setFicheiro(null);
+    setMerchant("");
+    setAmount("");
+    setExpenseDate("");
+    setCategory("");
     setErro(null);
+  }
 
-    if (modo === "foto" && !ficheiro) {
+  // Handle text input submission -> preview
+  async function handleTextoSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!texto.trim()) {
+      setErro("Escreve uma descrição da despesa.");
+      return;
+    }
+    setErro(null);
+    setState("extracting");
+    try {
+      const previewData = await previewDespesaTexto(texto.trim());
+      setPreview(previewData);
+      setState("review");
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Erro ao analisar texto.");
+      setState("idle");
+    }
+  }
+
+  // Handle photo submission -> preview
+  async function handleFotoSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!ficheiro) {
       setErro("Escolhe uma imagem primeiro.");
       return;
     }
-    if (modo === "manual" && (!merchant.trim() || !amount || !expense_date || !category)) {
+    setErro(null);
+    setState("extracting");
+    try {
+      const previewData = await previewDespesaFoto(ficheiro);
+      setPreview(previewData);
+      setState("review");
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Erro ao analisar imagem.");
+      setState("idle");
+    }
+  }
+
+  // Handle manual form submission -> preview (create preview manually)
+  async function handleManualSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!merchant.trim() || !amount || !expense_date || !category) {
       setErro("Preenche todos os campos obrigatórios.");
       return;
     }
-
-    setCarregando(true);
-    try {
-      let expense: Expense;
-      if (modo === "manual") {
-        expense = await criarDespesaTexto(JSON.stringify({
-          merchant: merchant.trim(),
-          amount: parseFloat(amount),
-          expense_date,
-          category,
-          account_id,
-          notes: notes.trim() || undefined,
-        }));
-      } else {
-        expense = modo === "texto"
-          ? await criarDespesaTexto(texto)
-          : await criarDespesaFoto(ficheiro as File);
-      }
-      onCreated(expense);
-      setTexto("");
-      setFicheiro(null);
-      setMerchant("");
-      setAmount("");
-      setExpenseDate("");
-      setCategory("");
-      setAccountId(null);
-      setNotes("");
-      (event.target as HTMLFormElement).reset();
-    } catch (err) {
-      setErro(err instanceof Error ? err.message : "Erro desconhecido.");
-    } finally {
-      setCarregando(false);
+    const amountNum = parseFloat(amount);
+    if (isNaN(amountNum) || amountNum <= 0) {
+      setErro("Valor inválido.");
+      return;
     }
+    setErro(null);
+    setState("extracting");
+
+    // Create a manual preview object
+    const manualPreview: ExpensePreview = {
+      merchant: merchant.trim(),
+      amount: amountNum,
+      currency: "EUR",
+      expense_date,
+      category,
+      source: "manual",
+      raw_input: null,
+      duplicates: [],
+      warning: null,
+    };
+    setPreview(manualPreview);
+    setState("review");
+  }
+
+  // Handle confirmation from ExpensePreviewForm
+  async function handleConfirm(confirmData: ExpenseConfirmData) {
+    setState("confirming");
+    try {
+      const expense = await confirmarDespesa(confirmData);
+      onCreated(expense);
+      resetToIdle();
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Erro ao registar despesa.");
+      setState("review"); // Go back to review on error
+    }
+  }
+
+  // Handle cancel from ExpensePreviewForm
+  function handleCancel() {
+    resetToIdle();
   }
 
   const botaoBase = "rounded-md px-3 py-1.5 text-sm font-medium";
 
+  // Render different states
+  if (state === "extracting") {
+    return (
+      <div className="space-y-4 rounded-lg border bg-white p-4 shadow-sm">
+        <div className="flex items-center gap-3 text-center py-8">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600 mx-auto"></div>
+          <p className="text-gray-600 dark:text-gray-400">A analisar com IA...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (state === "review" && preview) {
+    return (
+      <ExpensePreviewForm
+        preview={preview}
+        onConfirm={handleConfirm}
+        onCancel={handleCancel}
+        contas={contas}
+      />
+    );
+  }
+
+  // State === "idle" - show input forms
   return (
-    <form onSubmit={submeter} className="space-y-4 rounded-lg border bg-white p-4 shadow-sm">
+    <form onSubmit={state === "idle" ? (modo === "texto" ? handleTextoSubmit : modo === "foto" ? handleFotoSubmit : handleManualSubmit) : () => {}}
+      className="space-y-4 rounded-lg border bg-white p-4 shadow-sm"
+    >
       <div className="flex gap-2">
         <button type="button" onClick={() => setModo("texto")}
           className={`${botaoBase} ${modo === "texto" ? "bg-slate-900 text-white" : "bg-slate-100"}`}>
@@ -187,32 +280,19 @@ export default function ExpenseForm({ onCreated }: Props) {
 
           <AccountSelector
             contas={contas}
-            value={account_id}
-            onChange={setAccountId}
-            label="Conta (opcional)"
+            value={null}
+            onChange={() => {}}
+            label="Conta (opcional - define na revisão)"
+            disabled
           />
-
-          <div>
-            <label htmlFor="notes" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              Notas (opcional)
-            </label>
-            <textarea
-              id="notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              placeholder="Notas adicionais..."
-              className="w-full rounded-md border px-3 py-2"
-            />
-          </div>
         </div>
       )}
 
       {erro && <p className="text-sm text-red-600">{erro}</p>}
 
-      <button type="submit" disabled={carregando}
+      <button type="submit" disabled={state !== "idle"}
         className="rounded-md bg-emerald-600 px-4 py-2 text-white disabled:opacity-50">
-        {carregando ? "A processar..." : modo === "manual" ? "Registar despesa" : "Extrair e registar"}
+        {modo === "manual" ? "Continuar para revisão" : "Extrair e rever"}
       </button>
     </form>
   );
