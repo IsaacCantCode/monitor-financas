@@ -93,8 +93,8 @@ def _get_accounts_summary(db: Session, user_id: UUID) -> tuple[Decimal, Decimal,
     row = db.execute(
         text("""
             SELECT
-                SUM(CASE WHEN is_asset THEN balance ELSE 0 END) AS total_ativos,
-                SUM(CASE WHEN NOT is_asset THEN balance ELSE 0 END) AS total_passivos
+                SUM(CASE WHEN is_asset THEN balance_inicial ELSE 0 END) AS total_ativos,
+                SUM(CASE WHEN NOT is_asset THEN balance_inicial ELSE 0 END) AS total_passivos
             FROM accounts
             WHERE user_id = :uid
         """),
