@@ -51,7 +51,7 @@ export default function ExpenseFilters({ filtros, onChange }: ExpenseFiltersProp
   };
 
   return (
-    <div className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] border border-[var(--border-hairline)] p-[var(--space-card-padding)] space-y-[var(--space-section-gap)]">
+    <div className="liquid-card p-6 space-y-[var(--space-section-gap)]">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Filtros</h2>
         {hasActiveFilters && (
@@ -76,7 +76,7 @@ export default function ExpenseFilters({ filtros, onChange }: ExpenseFiltersProp
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder="Ex: starbucks, uber, supermercado..."
-            className="w-full max-w-[320px] px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+            className="liquid-input w-full max-w-[320px] px-4 py-2.5"
           />
         </div>
 
@@ -89,7 +89,7 @@ export default function ExpenseFilters({ filtros, onChange }: ExpenseFiltersProp
             id="categoria"
             value={filtros.categoria || ""}
             onChange={(e) => onChange({ categoria: e.target.value, periodo: filtros.periodo || "mensal", search: localSearch })}
-            className="w-full max-w-[200px] px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+            className="liquid-input w-full max-w-[200px] px-4 py-2.5"
           >
             <option value="">Todas</option>
             {CATEGORIES.map((cat) => (
@@ -107,7 +107,7 @@ export default function ExpenseFilters({ filtros, onChange }: ExpenseFiltersProp
             id="periodo"
             value={filtros.periodo || "mensal"}
             onChange={(e) => onChange({ categoria: filtros.categoria || "", periodo: e.target.value as Periodo, search: localSearch })}
-            className="w-full max-w-[200px] px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+            className="liquid-input w-full max-w-[200px] px-4 py-2.5"
           >
             {PERIODS.map((p) => (
               <option key={p.value} value={p.value}>{p.label}</option>

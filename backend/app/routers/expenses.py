@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.ai import AIExtractionError, extract_from_image, extract_from_text
+from app.ai import AIExtractionError, extract_from_image, extract_from_text, extract_from_bank_statement_image
 from app.config import settings
 from app.db import get_db
 from app.deps import get_current_user
@@ -24,6 +24,7 @@ from app.schemas import (
     TextExpenseIn,
 )
 from uuid import UUID
+from fastapi.responses import StreamingResponse
 
 router = APIRouter()
 
@@ -648,6 +649,45 @@ async def upload_bank_statement(
     }
 
 
+# =============================================================================
+# EXTRATO POR IMAGEM (US-06)
+# =============================================================================
+
+@router.post("/extrato-imagem", response_model=ExpensePreviewOut)
+async def extrato_imagem(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    """
+    Upload de imagem de extrato bancário: extrai o maior débito via IA (vision),
+    verifica duplicados, devolve preview (NÃO grava).
+    O utilizador confirma depois via POST /confirm.
+    """
+    if file.content_type not in ALLOWED_TYPES:
+        raise HTTPException(400, "Formato não suportado. Usa JPG, PNG ou WEBP.")
+
+    content = await file.read()
+    if len(content) > MAX_BYTES:
+        raise HTTPException(413, f"Ficheiro demasiado grande. Máximo {settings.max_upload_mb} MB.")
+
+    try:
+        extracted = extract_from_bank_statement_image(content, file.content_type)
+    except AIExtractionError as exc:
+        raise HTTPException(422, str(exc))
+
+    # Verificar duplicados
+    duplicates = _find_duplicates(
+        db,
+        current_user["id"],
+        extracted.merchant,
+        extracted.amount,
+        extracted.expense_date,
+    )
+
+    return _build_preview(extracted, source="extrato", raw_input=None, duplicates=duplicates)
+
+
 def _parse_csv_statement(content: bytes, db: Session, user_id: UUID) -> tuple[list[dict], list[str]]:
     text_content = content.decode("utf-8", errors="ignore")
     dialect = _detect_csv_dialect(text_content)
@@ -799,3 +839,90 @@ def _parse_ofx_statement(content: bytes, db: Session, user_id: UUID) -> tuple[li
             errors.append(f"Transação {i}: {exc}")
 
     return created, errors
+
+
+# =============================================================================
+# EXPORT CSV
+# =============================================================================
+
+@router.get("/export")
+def export_expenses_csv(
+    periodo: str | None = Query(default=None),
+    categoria: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    source: str | None = Query(default=None),
+    account_id: UUID | None = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Exporta despesas para CSV.
+    Usa os mesmos filtros do GET /expenses mas sem limite de registos.
+    """
+    interval = _get_period_interval(periodo)
+    where_clauses = ["user_id = :uid"]
+    params = {"uid": current_user["id"]}
+
+    if interval:
+        where_clauses.append("expense_date >= CURRENT_DATE - INTERVAL :interval")
+        params["interval"] = interval
+
+    if categoria:
+        where_clauses.append("category = :categoria")
+        params["categoria"] = categoria
+
+    if source:
+        where_clauses.append("source = :source")
+        params["source"] = source
+
+    if search:
+        where_clauses.append("merchant ILIKE :search")
+        params["search"] = f"%{search}%"
+
+    if account_id:
+        where_clauses.append("account_id = :account_id")
+        params["account_id"] = str(account_id)
+
+    where_sql = "WHERE " + " AND ".join(where_clauses)
+
+    rows = db.execute(
+        text(f"""
+            SELECT id, expense_date, merchant, amount, currency, category, source,
+                   COALESCE((SELECT name FROM accounts WHERE id = expenses.account_id), '') as account_name,
+                   notes, created_at
+            FROM expenses
+            {where_sql}
+            ORDER BY expense_date DESC, created_at DESC
+        """),
+        params,
+    ).mappings().all()
+
+    # Gerar CSV em memória
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow([
+        "id", "data", "merchant", "amount", "currency", "category",
+        "source", "account", "notes", "created_at"
+    ])
+    for row in rows:
+        writer.writerow([
+            row["id"],
+            row["expense_date"],
+            row["merchant"],
+            row["amount"],
+            row["currency"],
+            row["category"],
+            row["source"],
+            row["account_name"],
+            row["notes"] or "",
+            row["created_at"],
+        ])
+
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": "attachment; filename=despesas.csv"
+        }
+    )

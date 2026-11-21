@@ -167,6 +167,19 @@ export type TokenWithUser = {
   user: User;
 };
 
+export type PasswordUpdateData = {
+  old_password: string;
+  new_password: string;
+};
+
+export async function updatePassword(data: PasswordUpdateData): Promise<void> {
+  return request<void>("/auth/password", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
 // Wrapper com credentials: 'include' para enviar/receber cookie httpOnly
 async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
   const response = await fetch(`${API_URL}${path}`, {
@@ -181,6 +194,7 @@ async function apiFetch(path: string, options: RequestInit = {}): Promise<Respon
   if (response.status === 401) {
     // Se não estiver autenticado, redirecionar para login
     if (typeof window !== "undefined") {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.href = "/login";
     }
     throw new Error("Não autenticado");
@@ -190,15 +204,12 @@ async function apiFetch(path: string, options: RequestInit = {}): Promise<Respon
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  console.log('[API request] ', init?.method || 'GET', path);
   const response = await apiFetch(`/api${path}`, init);
-  console.log('[API response] ', init?.method || 'GET', path, 'status:', response.status);
   if (!response.ok) {
     // O backend devolve mensagens em português no campo "detail"
     let mensagem = "Ocorreu um erro inesperado. Tenta novamente.";
     try {
       const body = await response.json();
-      console.log('[API error body]', body);
       if (typeof body.detail === "string") mensagem = body.detail;
     } catch {
       // Resposta sem JSON: fica com a mensagem genérica
@@ -286,6 +297,32 @@ export interface ExpenseFilters {
   account_id?: string;
 }
 
+// --- FASE 9: Export CSV & Extrato Imagem ---
+export function exportarDespesasCSV(filtros: ExpenseFilters = {}): Promise<Blob> {
+  const params = new URLSearchParams();
+  if (filtros.categoria) params.set("categoria", filtros.categoria);
+  if (filtros.periodo) params.set("periodo", filtros.periodo);
+  if (filtros.search) params.set("search", filtros.search);
+  if (filtros.source) params.set("source", filtros.source);
+  if (filtros.account_id) params.set("account_id", filtros.account_id);
+
+  return fetch(`${API_URL}/api/expenses/export?${params.toString()}`, {
+    credentials: "include",
+  }).then(async (res) => {
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(text || "Erro ao exportar CSV");
+    }
+    return res.blob();
+  });
+}
+
+export function previewExtratoImagem(file: File): Promise<ExpensePreview> {
+  const form = new FormData();
+  form.append("file", file);
+  return request<ExpensePreview>("/expenses/extrato-imagem", { method: "POST", body: form });
+}
+
 export function listarDespesas(filtros: ExpenseFilters = {}): Promise<Expense[]> {
   const params = new URLSearchParams();
   if (filtros.limite) params.set("limite", String(filtros.limite));
@@ -316,7 +353,6 @@ export function editarDespesa(id: string, dados: ExpenseUpdateData): Promise<Exp
 }
 
 export function apagarDespesa(id: string): Promise<void> {
-  console.log('[API] apagarDespesa called for:', id);
   return request<void>(`/expenses/${id}`, { method: "DELETE" });
 }
 

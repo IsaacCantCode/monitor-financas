@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
+import Link from "next/link";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { formatCurrency } from "@/lib/format";
-import { Expense, Account } from "@/lib/api";
+import { Expense, Account, exportarDespesasCSV } from "@/lib/api";
+import { GlassButton } from "@/components/ui";
 
 const CATEGORY_COLORS: Record<string, { bg: string; text: string }> = {
   Alimentação: { bg: "bg-[var(--color-warning-muted)]", text: "text-[var(--color-warning)]" },
@@ -21,6 +24,13 @@ interface ExpenseTableProps {
   onEdit: (expense: Expense) => void;
   onDelete: (expense: Expense) => void;
   contas: Account[];
+  filtros?: {
+    categoria?: string;
+    periodo?: string;
+    search?: string;
+    source?: string;
+    account_id?: string;
+  };
 }
 
 function getAccountName(contas: Account[], accountId: string | null): string {
@@ -29,36 +39,65 @@ function getAccountName(contas: Account[], accountId: string | null): string {
   return conta ? conta.name : "Conta desconhecida";
 }
 
-export default function ExpenseTable({ expenses, loading, onEdit, onDelete, contas }: ExpenseTableProps) {
+export default function ExpenseTable({ expenses, loading, onEdit, onDelete, contas, filtros }: ExpenseTableProps) {
+  const [exportLoading, setExportLoading] = useState(false);
+
+  async function handleExportCSV() {
+    setExportLoading(true);
+    try {
+      // Cast filtros to ExpenseFilters, handling periodo type mismatch
+      const exportFilters = filtros ? {
+        ...filtros,
+        periodo: filtros.periodo as "semanal" | "mensal" | "bimestral" | "trimestral" | "semestral" | "anual" | "todo" | undefined
+      } : {};
+      const blob = await exportarDespesasCSV(exportFilters);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `despesas-${format(new Date(), "yyyy-MM-dd")}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err) {
+      console.error("Erro ao exportar CSV:", err);
+      alert("Erro ao exportar CSV. Tenta novamente.");
+    } finally {
+      setExportLoading(false);
+    }
+  }
+
   // Skeleton rows
   const skeletons = Array.from({ length: 5 });
 
   if (loading) {
     return (
-      <div className="space-y-3" role="status" aria-label="A carregar despesas">
-        {skeletons.map((_, i) => (
-          <div key={i} className="animate-pulse">
-            <div className="flex items-center gap-4 p-4 bg-[var(--color-surface)] rounded-[var(--radius-lg)] border border-[var(--border-hairline)]">
-              <div className="h-4 w-24 bg-[var(--border-hover)] rounded" />
-              <div className="flex-1 h-4 bg-[var(--border-hover)] rounded" />
-              <div className="h-4 w-24 bg-[var(--border-hover)] rounded" />
-              <div className="h-4 w-20 bg-[var(--border-hover)] rounded text-right" />
-              <div className="h-4 w-20 bg-[var(--border-hover)] rounded" />
+      <div className="liquid-card p-4" role="status" aria-label="A carregar despesas">
+        <div className="space-y-3">
+          {skeletons.map((_, i) => (
+            <div key={i} className="animate-pulse">
+              <div className="flex items-center gap-4 p-4 bg-white/5 rounded-[var(--radius-lg)]">
+                <div className="h-4 w-24 bg-[var(--border-hover)] rounded" />
+                <div className="flex-1 h-4 bg-[var(--border-hover)] rounded" />
+                <div className="h-4 w-24 bg-[var(--border-hover)] rounded" />
+                <div className="h-4 w-20 bg-[var(--border-hover)] rounded text-right" />
+                <div className="h-4 w-20 bg-[var(--border-hover)] rounded" />
+              </div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     );
   }
 
   if (expenses.length === 0) {
     return (
-      <div className="text-center py-12">
+      <div className="liquid-card p-12 text-center">
         <svg className="mx-auto h-12 w-12 text-[var(--color-text-tertiary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
         </svg>
         <h3 className="mt-4 text-lg font-medium text-[var(--color-text-primary)]">Ainda não tens despesas</h3>
-        <p className="mt-2 text-[var(--color-text-tertiary)]">Regista a tua primeira despesa na página <a href="/" className="text-[var(--color-accent)] hover:underline">Registar</a>.</p>
+        <p className="mt-2 text-[var(--color-text-tertiary)]">Regista a tua primeira despesa na página <Link href="/" className="text-[var(--color-accent)] hover:underline">Registar</Link>.</p>
       </div>
     );
   }
@@ -66,8 +105,18 @@ export default function ExpenseTable({ expenses, loading, onEdit, onDelete, cont
   return (
     <>
       {/* Desktop Table */}
-      <div className="hidden md:block overflow-x-auto">
-        <table className="w-full" role="table">
+      <div className="liquid-card hidden md:block overflow-x-auto">
+        <div className="p-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
+          <h2 className="text-lg font-medium text-white">Despesas</h2>
+          <GlassButton onClick={handleExportCSV} disabled={exportLoading} className="liquid-control">
+            <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            {exportLoading ? "A exportar..." : "Exportar CSV"}
+          </GlassButton>
+        </div>
+        <div className="p-4">
+          <table className="w-full" role="table">
           <caption className="sr-only">Lista de despesas com data, merchant, categoria, conta, valor e ações</caption>
           <colgroup>
             <col style={{ width: '90px' }} />
@@ -91,7 +140,7 @@ export default function ExpenseTable({ expenses, loading, onEdit, onDelete, cont
             {expenses.map((expense) => {
               const catColors = CATEGORY_COLORS[expense.category] || CATEGORY_COLORS.Outros;
               return (
-                <tr key={expense.id} className="hover:bg-[var(--border-hover)] transition-colors">
+                <tr key={expense.id} className="hover:bg-white/5 transition-colors">
                   <td className="px-4 py-3 text-sm text-[var(--color-text-primary)] whitespace-nowrap">
                     {format(new Date(expense.expense_date), "dd/MM/yyyy", { locale: ptBR })}
                   </td>
@@ -146,13 +195,14 @@ export default function ExpenseTable({ expenses, loading, onEdit, onDelete, cont
           </tbody>
         </table>
       </div>
+      </div>
 
       {/* Mobile Cards */}
       <div className="md:hidden space-y-[var(--space-3)]">
         {expenses.map((expense) => {
           const catColors = CATEGORY_COLORS[expense.category] || CATEGORY_COLORS.Outros;
           return (
-            <div key={expense.id} className="bg-[var(--color-surface)] rounded-[var(--radius-lg)] border border-[var(--border-hairline)] p-[var(--space-card-padding)]">
+            <div key={expense.id} className="liquid-card p-[var(--space-card-padding)]">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">

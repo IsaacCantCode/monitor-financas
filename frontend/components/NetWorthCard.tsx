@@ -12,7 +12,7 @@ export default function NetWorthCard({ data }: NetWorthCardProps) {
   const debtRatio = data.total_ativos > 0 ? (data.total_passivos / data.total_ativos) * 100 : 0;
 
   return (
-    <div className="bg-[var(--color-surface)] rounded-[var(--radius-lg)] border border-[var(--border-hairline)] p-[var(--space-card-padding)] sm:p-[var(--space-card-padding-lg)] overflow-hidden min-w-0">
+    <div className="liquid-card p-6 min-w-0">
       <div className="flex items-start justify-between mb-4 sm:mb-6">
         <div className="min-w-0">
           <h3 className="text-lg sm:text-xl font-semibold text-[var(--color-text-primary)] truncate">
@@ -22,7 +22,7 @@ export default function NetWorthCard({ data }: NetWorthCardProps) {
             Ativos − Passivos
           </p>
         </div>
-        <div className={`p-2 sm:p-3 rounded-[var(--radius-lg)] flex-shrink-0 ${isPositive ? "bg-[var(--color-positive-muted)]" : "bg-[var(--color-negative-muted)]"}`}>
+        <div className={`p-2 sm:p-3 rounded-[var(--radius-lg)] flex-shrink-0 bg-white/5 ${isPositive ? "text-[var(--color-positive)]" : "text-[var(--color-negative)]"}`}>
           <svg
             className={`w-5 h-5 sm:w-6 sm:h-6 ${isPositive ? "text-[var(--color-positive)]" : "text-[var(--color-negative)]"}`}
             fill="none"
@@ -44,7 +44,7 @@ export default function NetWorthCard({ data }: NetWorthCardProps) {
 
       <div className="space-y-3 sm:space-y-4">
         {/* Main value */}
-        <div className={`p-3 sm:p-4 rounded-[var(--radius-md)] min-w-0 ${isPositive ? "bg-[var(--color-positive-muted)]" : "bg-[var(--color-negative-muted)]"}`}>
+        <div className={`p-3 sm:p-4 rounded-[var(--radius-md)] min-w-0 bg-white/5 ${isPositive ? "text-[var(--color-positive)]" : "text-[var(--color-negative)]"}`}>
           <p className="text-xs sm:text-sm font-medium text-[var(--color-text-tertiary)] uppercase tracking-wide truncate">
             Património
           </p>
@@ -58,7 +58,7 @@ export default function NetWorthCard({ data }: NetWorthCardProps) {
 
         {/* Assets / Liabilities grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--space-2)] sm:gap-[var(--space-3)]">
-          <div className="p-3 sm:p-4 rounded-[var(--radius-md)] bg-[var(--color-accent-muted)] min-w-0">
+          <div className="p-3 sm:p-4 rounded-[var(--radius-md)] bg-white/5 min-w-0">
             <p className="text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wide truncate">
               Total Ativos
             </p>
@@ -69,7 +69,7 @@ export default function NetWorthCard({ data }: NetWorthCardProps) {
               {formatCurrencyCompact(data.total_ativos)}
             </p>
           </div>
-          <div className="p-3 sm:p-4 rounded-[var(--radius-md)] bg-[var(--color-accent-muted)] min-w-0">
+          <div className="p-3 sm:p-4 rounded-[var(--radius-md)] bg-white/5 min-w-0">
             <p className="text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wide truncate">
               Total Passivos
             </p>

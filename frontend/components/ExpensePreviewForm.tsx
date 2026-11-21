@@ -55,6 +55,7 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
   }, [checkDuplicatesDebounced]);
 
   // When preview changes (new extraction), reset form
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     setMerchant(preview.merchant);
     setAmount(String(preview.amount));
@@ -105,25 +106,25 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
-      <h3 className="text-lg font-semibold text-[var(--color-text-primary)]">
+    <form onSubmit={handleSubmit} className="glass-card p-6 space-y-4">
+      <h3 className="text-lg font-semibold text-white">
         Confirma os dados da despesa
       </h3>
 
       {/* Warning for duplicates */}
       {(duplicates.length > 0 || preview.warning) && (
-        <div className="rounded-[var(--radius-md)] bg-[var(--color-warning-muted)] border border-[var(--color-warning)] p-3">
+        <div className="glass-card p-4 border border-amber-500/30 bg-amber-500/5">
           <div className="flex items-start gap-2">
-            <span className="text-[var(--color-warning)] mt-0.5">⚠️</span>
+            <span className="text-amber-400 mt-0.5">⚠️</span>
             <div className="flex-1">
-              <p className="text-sm font-medium text-[var(--color-warning)]">
+              <p className="text-sm font-medium text-amber-400">
                 {preview.warning || `Encontrámos ${duplicates.length} despesa(s) semelhante(s).`}
               </p>
               <details className="mt-2 group">
-                <summary className="text-xs text-[var(--color-warning)] cursor-pointer select-none hover:underline">
+                <summary className="text-xs text-amber-400 cursor-pointer select-none hover:underline">
                   Ver duplicados ({duplicates.length})
                 </summary>
-                <ul className="mt-2 space-y-1 text-xs text-[var(--color-warning)]">
+                <ul className="mt-2 space-y-1 text-xs text-amber-400">
                   {duplicates.slice(0, 5).map((d) => (
                     <li key={d.id} className="font-mono">{formatDuplicate(d)}</li>
                   ))}
@@ -139,7 +140,7 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
 
       {/* Form fields */}
       <div>
-        <label htmlFor="merchant" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+        <label htmlFor="merchant" className="block text-sm font-medium text-white/60 mb-1">
           Merchant *
         </label>
         <input
@@ -149,13 +150,13 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
           onChange={(e) => setMerchant(e.target.value)}
           maxLength={200}
           required
-          className="w-full rounded-[var(--radius-md)] border border-[var(--border-input)] px-3 py-2 bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+          className="glass-input w-full px-4 py-3"
         />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label htmlFor="amount" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+          <label htmlFor="amount" className="block text-sm font-medium text-white/60 mb-1">
             Valor (€) *
           </label>
           <input
@@ -166,11 +167,11 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             required
-            className="w-full rounded-[var(--radius-md)] border border-[var(--border-input)] px-3 py-2 bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+            className="glass-input w-full px-4 py-3"
           />
         </div>
         <div>
-          <label htmlFor="expense_date" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+          <label htmlFor="expense_date" className="block text-sm font-medium text-white/60 mb-1">
             Data *
           </label>
           <input
@@ -179,13 +180,13 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
             value={expense_date}
             onChange={(e) => setExpenseDate(e.target.value)}
             required
-            className="w-full rounded-[var(--radius-md)] border border-[var(--border-input)] px-3 py-2 bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+            className="glass-input w-full px-4 py-3"
           />
         </div>
       </div>
 
       <div>
-        <label htmlFor="category" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+        <label htmlFor="category" className="block text-sm font-medium text-white/60 mb-1">
           Categoria *
         </label>
         <select
@@ -193,7 +194,7 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
           value={category}
           onChange={(e) => setCategory(e.target.value)}
           required
-          className="w-full rounded-[var(--radius-md)] border border-[var(--border-input)] px-3 py-2 bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+          className="glass-input w-full px-4 py-3"
         >
           {CATEGORIES.map((cat) => (
             <option key={cat} value={cat}>{cat}</option>
@@ -209,7 +210,7 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
       />
 
       <div>
-        <label htmlFor="notes" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+        <label htmlFor="notes" className="block text-sm font-medium text-white/60 mb-1">
           Notas (opcional)
         </label>
         <textarea
@@ -218,12 +219,12 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
           onChange={(e) => setNotes(e.target.value)}
           rows={3}
           placeholder="Notas adicionais..."
-          className="w-full rounded-[var(--radius-md)] border border-[var(--border-input)] px-3 py-2 bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+          className="glass-input w-full px-4 py-3"
         />
       </div>
 
       {checkingDuplicates && (
-        <div className="text-xs text-[var(--color-text-tertiary)] flex items-center gap-1">
+        <div className="text-xs text-white/40 flex items-center gap-1">
           <span className="animate-spin">⟳</span>
           A verificar duplicados...
         </div>
@@ -233,14 +234,14 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-[var(--radius-md)] bg-[var(--border-hover)] px-4 py-2 text-sm font-medium text-[var(--color-text-secondary)] hover:bg-[var(--border-hover)] transition-colors"
+          className="glass-pill px-4 py-2 text-sm font-medium text-white/70"
         >
           Cancelar
         </button>
         <button
           type="submit"
           disabled={loading}
-          className="flex-1 rounded-[var(--radius-md)] bg-[var(--color-positive)] px-4 py-2 text-sm font-medium text-[var(--color-base)] disabled:opacity-50 hover:bg-[var(--color-positive-hover)] transition-colors"
+          className="glass-pill flex-1 py-2 text-sm font-medium text-white bg-green-500/20 hover:bg-green-500/30 disabled:opacity-50"
         >
           {loading ? "A gravar..." : "Confirmar e gravar"}
         </button>

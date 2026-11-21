@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Income, Periodo, obterRendimentos, criarRendimento, atualizarRendimento, apagarRendimento, obterContas, Account } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import AccountSelector from "@/components/AccountSelector";
+import { GlassPill } from "@/components/ui";
 
 const INCOME_CATEGORIES = ["Salário", "Freelance", "Investimentos", "Rendas", "Outros"] as const;
 const FREQUENCIES = ["mensal", "anual", "pontual"] as const;
@@ -21,22 +22,13 @@ export default function RendimentosPage() {
     amount: 0,
     currency: "EUR",
     frequency: "mensal",
-    income_date: "",
+    income_date: new Date().toISOString().split("T")[0],
     category: "Salário",
     notes: "",
     account_id: null,
   });
-  const [initialized, setInitialized] = useState(false);
 
-  useEffect(() => {
-    setFormData(prev => ({
-      ...prev,
-      income_date: new Date().toISOString().split("T")[0],
-    }));
-    setInitialized(true);
-  }, []);
-
-  const loadRendimentos = async () => {
+  const loadRendimentos = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -51,11 +43,12 @@ export default function RendimentosPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [periodo]);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     loadRendimentos();
-  }, [periodo]);
+  }, [loadRendimentos]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,27 +128,27 @@ export default function RendimentosPage() {
   return (
     <div className="space-y-[var(--space-section-gap-lg)]">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-xl sm:text-2xl font-bold text-[var(--color-text-primary)]">Rendimentos</h1>
-        <button
+        <h1 className="text-xl sm:text-2xl font-bold text-white">Rendimentos</h1>
+        <GlassPill
           onClick={() => { resetForm(); setShowForm(true); }}
-          className="px-4 py-2 bg-[var(--color-positive)] text-[var(--color-base)] rounded-[var(--radius-lg)] font-medium hover:bg-[var(--color-positive-hover)] transition-colors w-full sm:w-auto"
+          className="liquid-control"
         >
           + Novo Rendimento
-        </button>
+        </GlassPill>
       </div>
 
       {error && (
-        <div className="bg-[var(--color-negative-muted)] border border-[var(--color-negative)] text-[var(--color-negative)] px-4 py-3 rounded-[var(--radius-lg)]" role="alert">
+        <div className="glass-card glass-neutral p-4 border border-red-500/30 bg-red-500/5" role="alert">
           {error}
         </div>
       )}
 
-      <div className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] border border-[var(--border-hairline)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[var(--border-hairline)] bg-[var(--color-base)]">
+      <div className="glass-card glass-neutral p-6 overflow-hidden">
+        <div className="mb-4">
           <select
             value={periodo}
             onChange={(e) => setPeriodo(e.target.value as Periodo)}
-            className="text-sm border border-[var(--border-input)] rounded-[var(--radius-md)] px-2 py-1 bg-[var(--color-surface)] w-full sm:w-auto text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]"
+            className="glass-input text-sm px-4 py-2 w-full sm:w-auto"
           >
             <option value="semanal">Semanal (7 dias)</option>
             <option value="mensal">Mensal (30 dias)</option>
@@ -168,52 +161,52 @@ export default function RendimentosPage() {
         </div>
 
         {loading ? (
-          <div className="p-[var(--space-card-padding-lg)] text-center">
+          <div className="text-center py-8">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--color-positive)]"></div>
-            <p className="text-[var(--color-text-tertiary)] mt-[var(--space-3)]">A carregar...</p>
+            <p className="text-white/50 mt-4">A carregar...</p>
           </div>
         ) : rendimentos.length === 0 ? (
-          <div className="p-[var(--space-card-padding-lg)] sm:p-[var(--space-6)] text-center">
-            <svg className="mx-auto h-10 w-10 sm:h-12 sm:w-12 text-[var(--color-text-tertiary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="p-8 text-center">
+            <svg className="mx-auto h-10 w-10 sm:h-12 sm:w-12 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <h3 className="mt-2 text-lg sm:text-xl text-[var(--color-text-primary)]">Sem rendimentos registados</h3>
-            <p className="text-[var(--color-text-tertiary)] mt-1">Adicione o seu primeiro rendimento para começar a acompanhar</p>
-            <button
+            <h3 className="mt-4 text-lg sm:text-xl text-white">Sem rendimentos registados</h3>
+            <p className="text-white/40 mt-2">Adicione o seu primeiro rendimento para começar a acompanhar</p>
+            <GlassPill
               onClick={() => { resetForm(); setShowForm(true); }}
-              className="mt-4 px-4 py-2 bg-[var(--color-positive)] text-[var(--color-base)] rounded-[var(--radius-lg)] font-medium hover:bg-[var(--color-positive-hover)]"
+              className="mt-4 liquid-control"
             >
               Adicionar Rendimento
-            </button>
+            </GlassPill>
           </div>
         ) : (
           <>
             {/* Mobile Cards View */}
-            <div className="sm:hidden divide-y divide-[var(--border-hairline)]">
+            <div className="sm:hidden space-y-3">
               {rendimentos.map((income) => (
-                <div key={income.id} className="p-[var(--space-card-padding)] hover:bg-[var(--border-hover)]">
+                <div key={income.id} className="glass-card glass-neutral p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium text-[var(--color-text-primary)] truncate">{income.source}</span>
-                        <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-[var(--color-accent-muted)] text-[var(--color-accent)] flex-shrink-0">
+                        <span className="font-medium text-white truncate">{income.source}</span>
+                        <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-white/5 badge-emerald flex-shrink-0">
                           {income.category}
                         </span>
-                        <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-[var(--border-hover)] text-[var(--color-text-secondary)] flex-shrink-0">
+                        <span className="inline-flex px-2 py-0.5 text-xs font-medium rounded-full bg-white/5 text-white/50 flex-shrink-0">
                           {frequencyLabels[income.frequency]}
                         </span>
                       </div>
-                      <p className="text-sm text-[var(--color-text-tertiary)] mt-1 flex items-center gap-2 flex-wrap">
+                      <p className="text-sm text-white/50 mt-1 flex items-center gap-2 flex-wrap">
                         <span>{income.income_date}</span>
-                        <span className="text-[var(--color-text-tertiary)]">{getAccountName(income.account_id)}</span>
+                        <span className="text-white/50">{getAccountName(income.account_id)}</span>
                       </p>
-                      {income.notes && <p className="text-sm text-[var(--color-text-tertiary)] mt-1 truncate">{income.notes}</p>}
+                      {income.notes && <p className="text-sm text-white/50 mt-1 truncate">{income.notes}</p>}
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
-                      <span className="font-medium text-[var(--color-positive)] whitespace-nowrap">{formatCurrency(income.amount)}</span>
+                      <span className="font-medium text-green-400 whitespace-nowrap">{formatCurrency(income.amount)}</span>
                       <button
                         onClick={() => handleEdit(income)}
-                        className="p-3 rounded-[var(--radius-md)] text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--border-hover)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                        className="p-3 rounded-[var(--radius-md)] text-white/50 hover:text-white hover:bg-white/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                         aria-label="Editar"
                       >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -222,7 +215,7 @@ export default function RendimentosPage() {
                       </button>
                       <button
                         onClick={() => handleDelete(income.id)}
-                        className="p-3 rounded-[var(--radius-md)] text-[var(--color-negative)] hover:text-[var(--color-negative-hover)] hover:bg-[var(--color-negative-muted)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                        className="p-3 rounded-[var(--radius-md)] text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                         aria-label="Apagar"
                       >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -238,37 +231,37 @@ export default function RendimentosPage() {
             {/* Desktop Table View */}
             <div className="hidden sm:block overflow-x-auto">
               <table className="w-full">
-                <thead className="bg-[var(--color-base)]">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wider">Data</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wider">Fonte</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wider">Categoria</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wider">Frequência</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wider">Conta</th>
-                    <th className="px-4 py-3 text-right text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wider">Valor</th>
-                    <th className="px-4 py-3 text-right text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wider">Ações</th>
+                <thead>
+                  <tr className="border-b border-white/10">
+                    <th className="px-4 py-3 text-left text-xs font-medium text-white/40 uppercase tracking-wider">Data</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-white/40 uppercase tracking-wider">Fonte</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-white/40 uppercase tracking-wider">Categoria</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-white/40 uppercase tracking-wider">Frequência</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-white/40 uppercase tracking-wider">Conta</th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-white/40 uppercase tracking-wider">Valor</th>
+                    <th className="px-4 py-3 text-right text-xs font-medium text-white/40 uppercase tracking-wider">Ações</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[var(--border-hairline)]">
+                <tbody className="divide-y divide-white/5">
                   {rendimentos.map((income) => (
-                    <tr key={income.id} className="hover:bg-[var(--border-hover)]">
-                      <td className="px-4 py-3 text-sm text-[var(--color-text-primary)]">{income.income_date}</td>
-                      <td className="px-4 py-3 text-sm text-[var(--color-text-primary)]">{income.source}</td>
+                    <tr key={income.id} className="hover:bg-white/5">
+                      <td className="px-4 py-3 text-sm text-white">{income.income_date}</td>
+                      <td className="px-4 py-3 text-sm text-white">{income.source}</td>
                       <td className="px-4 py-3 text-sm">
-                        <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full bg-[var(--color-accent-muted)] text-[var(--color-accent)]">
+                        <span className="inline-flex px-2 py-1 text-xs font-medium rounded-full badge-emerald">
                           {income.category}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-sm text-[var(--color-text-tertiary)] capitalize">{frequencyLabels[income.frequency]}</td>
-                      <td className="px-4 py-3 text-sm text-[var(--color-text-tertiary)] hidden md:table-cell">{getAccountName(income.account_id)}</td>
-                      <td className="px-4 py-3 text-sm text-[var(--color-text-primary)] font-medium text-right text-[var(--color-positive)]">
+                      <td className="px-4 py-3 text-sm text-white/50 capitalize">{frequencyLabels[income.frequency]}</td>
+                      <td className="px-4 py-3 text-sm text-white/50 hidden md:table-cell">{getAccountName(income.account_id)}</td>
+                      <td className="px-4 py-3 text-sm text-white font-medium text-right text-green-400">
                         {formatCurrency(income.amount)}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <button
                             onClick={() => handleEdit(income)}
-                            className="p-3 rounded-[var(--radius-md)] text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--border-hover)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                            className="p-3 rounded-[var(--radius-md)] text-white/50 hover:text-white hover:bg-white/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                             title="Editar"
                             aria-label="Editar"
                           >
@@ -278,7 +271,7 @@ export default function RendimentosPage() {
                           </button>
                           <button
                             onClick={() => handleDelete(income.id)}
-                            className="p-3 rounded-[var(--radius-md)] text-[var(--color-negative)] hover:text-[var(--color-negative-hover)] hover:bg-[var(--color-negative-muted)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                            className="p-3 rounded-[var(--radius-md)] text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                             title="Apagar"
                             aria-label="Apagar"
                           >
@@ -294,9 +287,9 @@ export default function RendimentosPage() {
               </table>
             </div>
 
-            <div className="px-[var(--space-card-padding)] py-[var(--space-3)] border-t border-[var(--border-hairline)] bg-[var(--color-base)] flex justify-end">
-              <p className="text-sm font-medium text-[var(--color-text-primary)]">
-                Total: <span className="text-[var(--color-positive)]">{formatCurrency(total)}</span>
+            <div className="px-4 py-4 border-t border-white/10 flex justify-end">
+              <p className="text-sm font-medium text-white">
+                Total: <span className="text-green-400">{formatCurrency(total)}</span>
               </p>
             </div>
           </>
@@ -305,43 +298,43 @@ export default function RendimentosPage() {
 
       {showForm && (
         <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-[var(--color-elevated)] rounded-[var(--radius-xl)] p-[var(--space-card-padding-lg)] w-full max-w-md max-h-[90vh] overflow-y-auto shadow-[var(--shadow-xl)]">
-            <h2 className="text-xl font-bold text-[var(--color-text-primary)] mb-[var(--space-4)]">
+          <div className="glass-card glass-neutral p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" style={{borderRadius: '24px'}}>
+            <h2 className="text-xl font-bold text-white mb-[var(--space-4)]">
               {editingId ? "Editar Rendimento" : "Novo Rendimento"}
             </h2>
             <form onSubmit={handleSubmit} className="space-y-[var(--space-4)] max-w-md">
               <div>
-                <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Fonte *</label>
+                <label className="block text-sm font-medium text-white/60 mb-1">Fonte *</label>
                 <input
                   type="text"
                   value={formData.source}
                   onChange={(e) => setFormData({ ...formData, source: e.target.value })}
                   placeholder="Ex: Empresa XYZ, Cliente ABC"
-                  className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                  className="glass-input w-full px-4 py-3"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--space-4)]">
                 <div>
-                  <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Valor (€) *</label>
+                  <label className="block text-sm font-medium text-white/60 mb-1">Valor (€) *</label>
                   <input
                     type="number"
                     step="0.01"
                     min="0.01"
                     value={formData.amount}
                     onChange={(e) => setFormData({ ...formData, amount: parseFloat(e.target.value) || 0 })}
-                    className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                    className="glass-input w-full px-4 py-3"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Data *</label>
+                  <label className="block text-sm font-medium text-white/60 mb-1">Data *</label>
                   <input
                     type="date"
                     value={formData.income_date}
                     onChange={(e) => setFormData({ ...formData, income_date: e.target.value })}
-                    className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                    className="glass-input w-full px-4 py-3"
                     required
                   />
                 </div>
@@ -349,11 +342,11 @@ export default function RendimentosPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--space-4)]">
                 <div>
-                  <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Categoria *</label>
+                  <label className="block text-sm font-medium text-white/60 mb-1">Categoria *</label>
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value as Income["category"] })}
-                    className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                    className="glass-input w-full px-4 py-3"
                     required
                   >
                     {INCOME_CATEGORIES.map((cat) => (
@@ -362,11 +355,11 @@ export default function RendimentosPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Frequência *</label>
+                  <label className="block text-sm font-medium text-white/60 mb-1">Frequência *</label>
                   <select
                     value={formData.frequency}
                     onChange={(e) => setFormData({ ...formData, frequency: e.target.value as Income["frequency"] })}
-                    className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                    className="glass-input w-full px-4 py-3"
                     required
                   >
                     {FREQUENCIES.map((freq) => (
@@ -384,13 +377,13 @@ export default function RendimentosPage() {
               />
 
               <div>
-                <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Notas</label>
+                <label className="block text-sm font-medium text-white/60 mb-1">Notas</label>
                 <textarea
                   value={formData.notes || ""}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   rows={3}
                   placeholder="Observações opcionais..."
-                  className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                  className="glass-input w-full px-4 py-3"
                 />
               </div>
 
@@ -398,13 +391,13 @@ export default function RendimentosPage() {
                 <button
                   type="button"
                   onClick={cancelForm}
-                  className="px-4 py-2 border border-[var(--border-hairline)] text-[var(--color-text-secondary)] rounded-[var(--radius-md)] hover:bg-[var(--border-hover)] transition-colors"
+                  className="glass-pill font-medium text-white/70"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[var(--color-positive)] text-[var(--color-base)] rounded-[var(--radius-md)] hover:bg-[var(--color-positive-hover)] transition-colors"
+                  className="liquid-control"
                 >
                   {editingId ? "Atualizar" : "Criar"}
                 </button>

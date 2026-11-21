@@ -31,6 +31,7 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
   }, []);
 
   // Preencher formulário quando expense muda
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (expense) {
       setMerchant(expense.merchant);
@@ -105,12 +106,12 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
 
   return (
     <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center p-4 bg-black/50" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="edit-modal-title">
-      <div className="bg-[var(--color-elevated)] rounded-[var(--radius-xl)] shadow-[var(--shadow-xl)] max-w-md w-full" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between p-4 border-b border-[var(--border-hairline)]">
-          <h2 id="edit-modal-title" className="text-lg font-semibold text-[var(--color-text-primary)]">Editar despesa</h2>
+      <div className="glass-card shadow-[var(--shadow-xl)] max-w-md w-full" onClick={(e) => e.stopPropagation()} style={{borderRadius: '24px'}}>
+        <div className="flex items-center justify-between p-4 border-b border-white/10">
+          <h2 id="edit-modal-title" className="text-lg font-semibold text-white">Editar despesa</h2>
           <button
             onClick={onClose}
-            className="p-3 rounded-[var(--radius-md)] text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--border-hover)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+            className="p-3 rounded-[var(--radius-md)] text-white/50 hover:text-white hover:bg-white/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
             aria-label="Fechar"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -119,15 +120,15 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
           </button>
         </div>
 
-        <form ref={formRef} onSubmit={handleSubmit} className="p-4 space-y-4">
+        <form ref={formRef} onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
           {error && (
-            <div className="p-3 bg-[var(--color-negative-muted)] border border-[var(--color-negative)] rounded-[var(--radius-md)] text-[var(--color-negative)] text-sm" role="alert">
+            <div className="glass-card p-3 border border-red-500/30 bg-red-500/5" role="alert">
               {error}
             </div>
           )}
 
           <div>
-            <label htmlFor="merchant" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+            <label htmlFor="merchant" className="block text-sm font-medium text-white/60 mb-1">
               Merchant
             </label>
             <input
@@ -136,7 +137,7 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
               type="text"
               value={merchant}
               onChange={(e) => setMerchant(e.target.value)}
-              className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+              className="glass-input w-full px-4 py-3"
               placeholder="Ex: Starbucks"
               required
               disabled={loading}
@@ -144,7 +145,7 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
           </div>
 
           <div>
-            <label htmlFor="amount" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+            <label htmlFor="amount" className="block text-sm font-medium text-white/60 mb-1">
               Valor (€)
             </label>
             <input
@@ -154,7 +155,7 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
               min="0.01"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+              className="glass-input w-full px-4 py-3"
               placeholder="0.00"
               required
               disabled={loading}
@@ -162,7 +163,7 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
           </div>
 
           <div>
-            <label htmlFor="expense_date" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+            <label htmlFor="expense_date" className="block text-sm font-medium text-white/60 mb-1">
               Data
             </label>
             <input
@@ -170,21 +171,21 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
               type="date"
               value={expense_date}
               onChange={(e) => setExpenseDate(e.target.value)}
-              className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+              className="glass-input w-full px-4 py-3"
               required
               disabled={loading}
             />
           </div>
 
           <div>
-            <label htmlFor="category" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+            <label htmlFor="category" className="block text-sm font-medium text-white/60 mb-1">
               Categoria
             </label>
             <select
               id="category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+              className="glass-input w-full px-4 py-3"
               required
               disabled={loading}
             >
@@ -203,7 +204,7 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
           />
 
           <div>
-            <label htmlFor="notes" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+            <label htmlFor="notes" className="block text-sm font-medium text-white/60 mb-1">
               Notas (opcional)
             </label>
             <textarea
@@ -212,7 +213,7 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
               placeholder="Notas adicionais..."
-              className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+              className="glass-input w-full px-4 py-3"
               disabled={loading}
             />
           </div>
@@ -222,14 +223,14 @@ export default function EditExpenseModal({ expense, onClose, onSave }: EditExpen
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="flex-1 px-4 py-2 rounded-[var(--radius-md)] text-sm font-medium text-[var(--color-text-secondary)] hover:bg-[var(--border-hover)] transition-colors disabled:opacity-50"
+              className="glass-pill flex-1 font-medium text-white/70 disabled:opacity-50"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 px-4 py-2 rounded-[var(--radius-md)] text-sm font-medium text-[var(--color-base)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] disabled:bg-[var(--color-accent-muted)] transition-colors"
+              className="glass-pill flex-1 font-medium text-white bg-green-500/20 hover:bg-green-500/30 disabled:opacity-50"
             >
               {loading ? "A guardar..." : "Guardar"}
             </button>

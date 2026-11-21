@@ -110,7 +110,7 @@ export default function DashboardPage() {
     } finally {
       setLoadingExpenses(false);
     }
-  }, [expenseFilters.categoria, expenseFilters.periodo, expenseFilters.search, expenseFilters.source, expenseFilters.limite, expenseFilters.offset]);
+  }, [expenseFilters]);
 
   const handleEdit = useCallback(async (expense: Expense, dados: { merchant: string; amount: number; expense_date: string; category: string; account_id: string | null; notes: string | null }) => {
     try {
@@ -132,20 +132,18 @@ export default function DashboardPage() {
   }, [expenses, handleEdit]);
 
   const handleDelete = useCallback(async (id: string) => {
-    console.log('[Dashboard] handleDelete called for:', id);
     try {
       await apagarDespesa(id);
-      console.log('[Dashboard] apagarDespesa succeeded');
       toast.success("Despesa apagada");
       setExpenseToDelete(null);
       await Promise.all([carregarDashboard(), carregarDespesas()]);
     } catch (err) {
-      console.error('[Dashboard] handleDelete error:', err);
       toast.error(err instanceof Error ? err.message : "Erro ao apagar");
       throw err;
     }
   }, [carregarDashboard, carregarDespesas]);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     carregarDashboard();
   }, [carregarDashboard]);
@@ -219,11 +217,11 @@ export default function DashboardPage() {
   return (
     <>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-[var(--space-section-gap-lg)]">
-        <h1 className="text-xl font-semibold text-[var(--color-text-primary)]">{PERIOD_LABELS[periodo]}</h1>
+        <h1 className="text-xl font-semibold text-white">{PERIOD_LABELS[periodo]}</h1>
         <select
           value={periodo}
           onChange={(e) => setPeriodo(e.target.value as Periodo)}
-          className="max-w-[280px] border border-[var(--border-input)] rounded-[var(--radius-md)] px-3 py-2 text-sm bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]"
+          className="glass-input max-w-[280px] px-4 py-2 text-sm"
         >
           {PERIODOS.map((p) => (
             <option key={p.value} value={p.value}>
@@ -243,10 +241,10 @@ export default function DashboardPage() {
           <CategoryChart totais={resumo.por_categoria_despesa} />
 
           {/* Despesas - Tabela com filtros */}
-          <section className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] border border-[var(--border-hairline)] p-[var(--space-card-padding-lg)] space-y-[var(--space-section-gap)]">
+          <section className="glass-card p-6 space-y-[var(--space-section-gap)]">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Despesas</h2>
-              <span className="text-sm text-[var(--color-text-tertiary)]">
+              <h2 className="text-lg font-semibold text-white">Despesas</h2>
+              <span className="text-sm text-white/50">
                 {expenses.length} {expenses.length === 1 ? "despesa" : "despesas"}
               </span>
             </div>
@@ -266,7 +264,7 @@ export default function DashboardPage() {
               <div className="text-center pt-[var(--space-2)]">
                 <button
                   onClick={() => setExpenseFilters((prev) => ({ ...prev, offset: (prev.offset || 0) + (prev.limite || 50) }))}
-                  className="px-4 py-2 text-sm font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-hover)] hover:underline"
+                  className="px-4 py-2 text-sm font-medium text-indigo-400 hover:text-indigo-300 hover:underline"
                 >
                   Carregar mais
                 </button>
@@ -286,30 +284,30 @@ export default function DashboardPage() {
           )}
 
           {/* Resumo rápido */}
-          <div className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] p-[var(--space-card-padding-lg)] border border-[var(--border-hairline)]">
-            <h3 className="font-semibold text-[var(--color-text-primary)] mb-[var(--space-3)]">Detalhe do Período</h3>
+          <div className="glass-card p-6">
+            <h3 className="font-semibold text-white mb-[var(--space-3)]">Detalhe do Período</h3>
             <dl className="space-y-[var(--space-3)] text-sm">
               <div className="flex justify-between">
-                <dt className="text-[var(--color-text-secondary)]">Rendimento total</dt>
-                <dd className="font-medium text-[var(--color-positive)] truncate">
+                <dt className="text-white/60">Rendimento total</dt>
+                <dd className="font-medium text-green-400 truncate">
                   {formatCurrency(resumo.total_rendimento)}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[var(--color-text-secondary)]">Despesas totais</dt>
-                <dd className="font-medium text-[var(--color-negative)] truncate">
+                <dt className="text-white/60">Despesas totais</dt>
+                <dd className="font-medium text-red-400 truncate">
                   {formatCurrency(resumo.total_despesas)}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-[var(--color-text-secondary)]">Poupança</dt>
-                <dd className={`font-medium ${resumo.poupanca >= 0 ? "text-[var(--color-accent)]" : "text-[var(--color-negative)]"} truncate`}>
+                <dt className="text-white/60">Poupança</dt>
+                <dd className={`font-medium ${resumo.poupanca >= 0 ? "text-indigo-400" : "text-red-400"} truncate`}>
                   {formatCurrency(resumo.poupanca)}
                 </dd>
               </div>
-              <div className="flex justify-between border-t border-[var(--border-hairline)] pt-3">
-                <dt className="text-[var(--color-text-secondary)]">Taxa de poupança</dt>
-                <dd className={`font-bold ${resumo.taxa_poupanca >= 20 ? "text-[var(--color-positive)]" : resumo.taxa_poupanca >= 10 ? "text-[var(--color-warning)]" : "text-[var(--color-negative)]"}`}>
+              <div className="flex justify-between border-t border-white/10 pt-3">
+                <dt className="text-white/60">Taxa de poupança</dt>
+                <dd className={`font-bold ${resumo.taxa_poupanca >= 20 ? "text-green-400" : resumo.taxa_poupanca >= 10 ? "text-amber-400" : "text-red-400"}`}>
                   {resumo.taxa_poupanca.toFixed(1)}%
                 </dd>
               </div>

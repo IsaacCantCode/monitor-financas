@@ -2,26 +2,25 @@
 
 import { FormEvent, useState, useEffect } from "react";
 import {
-  criarDespesaFoto,
-  criarDespesaTexto,
   Expense,
   obterContas,
   Account,
   previewDespesaTexto,
   previewDespesaFoto,
+  previewExtratoImagem,
   confirmarDespesa,
   ExpensePreview,
   ExpenseConfirmData
 } from "@/lib/api";
 import AccountSelector from "./AccountSelector";
 import ExpensePreviewForm from "./ExpensePreviewForm";
-import { toast } from "sonner";
+import { GlassPill, GlassButton } from "@/components/ui";
 
 const CATEGORIES = ["Alimentação", "Transporte", "Saúde", "Lazer", "Casa", "Compras", "Outros"];
 
 type Props = { onCreated: (expense: Expense) => void };
 
-type Mode = "texto" | "foto" | "manual";
+type Mode = "texto" | "foto" | "manual" | "extrato";
 type State = "idle" | "extracting" | "review" | "confirming";
 
 export default function ExpenseForm({ onCreated }: Props) {
@@ -95,6 +94,25 @@ export default function ExpenseForm({ onCreated }: Props) {
     }
   }
 
+  // Handle extrato imagem submission -> preview
+  async function handleExtratoSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!ficheiro) {
+      setErro("Escolhe uma imagem do extrato primeiro.");
+      return;
+    }
+    setErro(null);
+    setState("extracting");
+    try {
+      const previewData = await previewExtratoImagem(ficheiro);
+      setPreview(previewData);
+      setState("review");
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Erro ao analisar extrato.");
+      setState("idle");
+    }
+  }
+
   // Handle manual form submission -> preview (create preview manually)
   async function handleManualSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -144,15 +162,13 @@ export default function ExpenseForm({ onCreated }: Props) {
     resetToIdle();
   }
 
-  const botaoBase = "rounded-[var(--radius-md)] px-3 py-1.5 text-sm font-medium";
-
   // Render different states
   if (state === "extracting") {
     return (
-      <div className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
-        <div className="flex items-center gap-3 text-center py-8">
+      <div className="glass-card p-8 text-center">
+        <div className="flex items-center gap-3 justify-center py-8">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--color-positive)] mx-auto"></div>
-          <p className="text-[var(--color-text-tertiary)]">A analisar com IA...</p>
+          <p className="text-white/50">A analisar com IA...</p>
         </div>
       </div>
     );
@@ -171,22 +187,22 @@ export default function ExpenseForm({ onCreated }: Props) {
 
   // State === "idle" - show input forms
   return (
-    <form onSubmit={state === "idle" ? (modo === "texto" ? handleTextoSubmit : modo === "foto" ? handleFotoSubmit : handleManualSubmit) : () => {}}
-      className="space-y-4 rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]"
+    <form onSubmit={state === "idle" ? (modo === "texto" ? handleTextoSubmit : modo === "foto" ? handleFotoSubmit : modo === "extrato" ? handleExtratoSubmit : handleManualSubmit) : () => {}}
+      className="glass-card glass-neutral p-6 sm:p-8 space-y-4"
     >
-      <div className="flex gap-2">
-        <button type="button" onClick={() => setModo("texto")}
-          className={`${botaoBase} ${modo === "texto" ? "bg-[var(--color-text-primary)] text-[var(--color-base)]" : "bg-[var(--border-hover)] text-[var(--color-text-secondary)]"}`}>
+      <div className="flex gap-2 flex-wrap">
+        <GlassPill active={modo === "texto"} onClick={() => setModo("texto")} className="liquid-pill">
           Texto (IA)
-        </button>
-        <button type="button" onClick={() => setModo("foto")}
-          className={`${botaoBase} ${modo === "foto" ? "bg-[var(--color-text-primary)] text-[var(--color-base)]" : "bg-[var(--border-hover)] text-[var(--color-text-secondary)]"}`}>
+        </GlassPill>
+        <GlassPill active={modo === "foto"} onClick={() => setModo("foto")} className="liquid-pill">
           Foto de talão
-        </button>
-        <button type="button" onClick={() => setModo("manual")}
-          className={`${botaoBase} ${modo === "manual" ? "bg-[var(--color-text-primary)] text-[var(--color-base)]" : "bg-[var(--border-hover)] text-[var(--color-text-secondary)]"}`}>
+        </GlassPill>
+        <GlassPill active={modo === "extrato"} onClick={() => setModo("extrato")} className="liquid-pill">
+          Extrato (Imagem)
+        </GlassPill>
+        <GlassPill active={modo === "manual"} onClick={() => setModo("manual")} className="liquid-pill">
           Manual
-        </button>
+        </GlassPill>
       </div>
 
       {modo === "texto" && (
@@ -197,7 +213,7 @@ export default function ExpenseForm({ onCreated }: Props) {
           maxLength={300}
           required
           placeholder='Ex.: "Almoço 12.50€"'
-          className="w-full rounded-[var(--radius-md)] border border-[var(--border-input)] px-3 py-2 bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+          className="glass-input w-full px-4 py-3"
         />
       )}
 
@@ -206,14 +222,26 @@ export default function ExpenseForm({ onCreated }: Props) {
           type="file"
           accept="image/jpeg,image/png,image/webp"
           onChange={(e) => setFicheiro(e.target.files?.[0] ?? null)}
-          className="w-full text-sm text-[var(--color-text-secondary)]"
+          className="w-full text-sm text-white/50"
         />
+      )}
+
+      {modo === "extrato" && (
+        <>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => setFicheiro(e.target.files?.[0] ?? null)}
+            className="w-full text-sm text-white/50"
+          />
+          <p className="text-xs text-white/40">Carrega uma imagem de extrato bancário. A IA extrairá o maior débito visível.</p>
+        </>
       )}
 
       {modo === "manual" && (
         <div className="space-y-3">
           <div>
-            <label htmlFor="merchant" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+            <label htmlFor="merchant" className="block text-sm font-medium text-white/60 mb-1">
               Merchant *
             </label>
             <input
@@ -224,13 +252,13 @@ export default function ExpenseForm({ onCreated }: Props) {
               maxLength={200}
               required
               placeholder="Ex: Starbucks"
-              className="w-full rounded-[var(--radius-md)] border border-[var(--border-input)] px-3 py-2 bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+              className="glass-input w-full px-4 py-3"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="amount" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+              <label htmlFor="amount" className="block text-sm font-medium text-white/60 mb-1">
                 Valor (€) *
               </label>
               <input
@@ -242,11 +270,11 @@ export default function ExpenseForm({ onCreated }: Props) {
                 onChange={(e) => setAmount(e.target.value)}
                 required
                 placeholder="12.50"
-                className="w-full rounded-[var(--radius-md)] border border-[var(--border-input)] px-3 py-2 bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                className="glass-input w-full px-4 py-3"
               />
             </div>
             <div>
-              <label htmlFor="expense_date" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+              <label htmlFor="expense_date" className="block text-sm font-medium text-white/60 mb-1">
                 Data *
               </label>
               <input
@@ -255,13 +283,13 @@ export default function ExpenseForm({ onCreated }: Props) {
                 value={expense_date}
                 onChange={(e) => setExpenseDate(e.target.value)}
                 required
-                className="w-full rounded-[var(--radius-md)] border border-[var(--border-input)] px-3 py-2 bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                className="glass-input w-full px-4 py-3"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="category" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
+            <label htmlFor="category" className="block text-sm font-medium text-white/60 mb-1">
               Categoria *
             </label>
             <select
@@ -269,7 +297,7 @@ export default function ExpenseForm({ onCreated }: Props) {
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               required
-              className="w-full rounded-[var(--radius-md)] border border-[var(--border-input)] px-3 py-2 bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+              className="glass-input w-full px-4 py-3"
             >
               <option value="">Seleciona...</option>
               {CATEGORIES.map((cat) => (
@@ -289,15 +317,14 @@ export default function ExpenseForm({ onCreated }: Props) {
       )}
 
       {erro && (
-        <p className="text-sm text-[var(--color-negative)]" role="alert">
+        <p className="text-sm text-red-400" role="alert">
           {erro}
         </p>
       )}
 
-      <button type="submit" disabled={state !== "idle"}
-        className="rounded-[var(--radius-md)] bg-[var(--color-positive)] px-4 py-2 text-[var(--color-base)] font-medium disabled:opacity-50 hover:bg-[var(--color-positive-hover)] transition-colors">
+      <GlassButton type="submit" disabled={state !== "idle"} className="liquid-control w-full">
         {modo === "manual" ? "Continuar para revisão" : "Extrair e rever"}
-      </button>
+      </GlassButton>
     </form>
   );
 }

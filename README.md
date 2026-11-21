@@ -1,130 +1,343 @@
-# Monitor Inteligente de Finanças Pessoais
+# Monitor de Finanças
 
-Regista despesas tirando uma foto a um talão/extrato Multibanco ou escrevendo uma frase curta
-(ex.: "Almoço 12.50€"). A IA extrai comerciante, valor, data e categoria, grava na base de dados
-e mostra um gráfico dos gastos dos últimos 30 dias com sugestões de poupança.
+Aplicação web de gestão de finanças pessoais com extração automática de despesas por IA, dashboard interativo e chat assistente.
 
-## Estrutura
+**Trabalho de Engenharia de Software II**
 
-- `backend/`: API FastAPI (Python 3.11+), SQLAlchemy, Pydantic v2, testes com pytest
-- `frontend/`: Next.js (App Router, TypeScript), Tailwind CSS, recharts
-- `docker-compose.yml`: PostgreSQL local (opcional)
+![CI](https://github.com/USER/monitor-financas/actions/workflows/test.yml/badge.svg)
+![Next.js](https://img.shields.io/badge/Next.js-16.4-black)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-green)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14-blue)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38B2AC)
 
-## 1. Pré-requisitos
+---
 
-- Python 3.11+, Node.js 18.18+ (ou 20+) e npm
-- Uma chave da API OpenAI com créditos (ver nota de custos no fim)
-- Docker (opcional, para PostgreSQL local) ou uma conta Supabase
+## Overview
 
-## 2. Base de dados
+O **Monitor de Finanças** permite:
 
-**Opção A: Supabase (recomendada para deploy)**
-1. Cria um projeto no Supabase (plano Free).
-2. No SQL Editor, cola e executa o conteúdo de `backend/sql/schema.sql`.
-3. Em *Project Settings → Database*, copia a *connection string* (modo Session pooler, porta 5432).
-4. Usa-a como `DATABASE_URL` no `.env` do backend, acrescentando `?sslmode=require`.
+- **Registar despesas** por **texto livre**, **foto de talão**, **extrato bancário (imagem)** ou **importação de extrato** (CSV/OFX)
+- **Extração automática** de dados via **IA (Groq / llama-3.3-70b)** com revisão antes de gravar
+- **Deteção de duplicados** (mesmo merchant + valor ±5% + data ±3 dias)
+- **Gestão de perfil** — alterar password de forma segura
+- **Exportação CSV** de despesas com filtros
+- Gestão de **rendimentos**, **contas bancárias** e **despesas fixas recorrentes**
+- **Dashboard** com KPIs, gráficos de evolução e sugestões de poupança
+- **Chat assistente** com function calling (criar/listar/apagar despesas, consultar totais)
+- **Multi-user** com isolamento de dados (JWT em cookie httpOnly + bcrypt)
 
-**Opção B: PostgreSQL local com Docker**
-```bash
-docker compose up -d db
+---
+
+## Screenshots
+
+| Dashboard | Registar Despesa |
+|:---:|:---:|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Registar](docs/screenshots/registar.png) |
+
+| Contas & Património | Rendimentos |
+|:---:|:---:|
+| ![Contas](docs/screenshots/contas.png) | ![Rendimentos](docs/screenshots/rendimentos.png) |
+
+| Despesas Fixas | Login |
+|:---:|:---:|
+| ![Despesas Fixas](docs/screenshots/despesas-fixas.png) | ![Login](docs/screenshots/login.png) |
+
+> **Nota**: Adicione os screenshots na pasta `docs/screenshots/` antes de publicar.
+
+---
+
+## Stack
+
+| Camada | Tecnologia | Versão |
+|---|---|---|
+| **Frontend** | Next.js (App Router) + TypeScript + Tailwind CSS 4 | 16.4.6 |
+| **Backend** | Python + FastAPI + SQLAlchemy 2.0 (Core) | 3.13 / 0.115 / 2.0 |
+| **Base de Dados** | PostgreSQL | 14 |
+| **IA** | Groq (llama-3.3-70b) via OpenAI-compatible SDK | - |
+| **Auth** | JWT em cookie httpOnly + bcrypt (passlib) | - |
+| **Gráficos** | Recharts (lazy-loaded) | 3.10 |
+| **Testes** | pytest (backend) + build/TypeScript (frontend) | - |
+| **CI/CD** | GitHub Actions | - |
+
+---
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  U[Utilizador] -->|Browser| FE[Next.js 16<br/>localhost:3000]
+  FE -->|apiFetch<br/>credentials: include| BE[FastAPI<br/>localhost:8000]
+  BE -->|JWT cookie| AUTH[Auth<br/>bcrypt + JWT]
+  BE -->|SQLAlchemy Core| DB[(PostgreSQL 14)]
+  BE -->|OpenAI SDK| AI[Groq<br/>llama-3.3-70b]
+  BE -->|fallback| FB[Sugestões<br/>determinísticas]
 ```
-O `schema.sql` é aplicado automaticamente na primeira arrancada. Usa a `DATABASE_URL` por omissão do `.env.example`.
 
-## 3. Backend
+### Princípios de Design
+
+1. **Preview antes de Confirmar** — Nenhuma despesa é gravada sem revisão do utilizador
+2. **Isolamento de dados** — Row-level security via `user_id` em todas as tabelas
+3. **Liquid Glass UI** — Glassmorphism visionOS-style com tokens CSS, blur progressivo, ambient background
+4. **Mobile-first responsive** — Accordion nav, blur adaptativo, chat denso em mobile
+5. **Acessibilidade** — Skip link, focus-visible, ARIA labels, reduced motion
+
+---
+
+## Quick Start
+
+### Pré-requisitos
+
+- Docker + Docker Compose (recomendado)
+- OU: Node.js 20+, Python 3.13+, PostgreSQL 14+
+
+### Com Docker (Recomendado)
 
 ```bash
+# Clonar
+git clone https://github.com/USER/monitor-financas.git
+cd monitor-financas
+
+# Subir stack completa (frontend + backend + postgres)
+docker compose up -d --build
+
+# Aceder
+# Frontend: http://localhost:3000
+# Backend API: http://localhost:8000/docs
+# Seed demo data (opcional):
+docker compose exec backend python scripts/seed.py
+```
+
+### Desenvolvimento Local (Sem Docker)
+
+```bash
+# 1. PostgreSQL
+createdb monitor_financas
+
+# 2. Backend
 cd backend
 python -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env               # preenche OPENAI_API_KEY e DATABASE_URL
-uvicorn app.main:app --reload
+cp .env.example .env  # Editar DATABASE_URL, JWT_SECRET, GROQ_API_KEY
+alembic upgrade head  # Se usar migrations
+python scripts/seed.py
+
+uvicorn app.main:app --reload --port 8000
+
+# 3. Frontend (novo terminal)
+cd frontend
+npm install
+cp .env.example .env.local  # Editar NEXT_PUBLIC_API_URL
+npm run dev
+
+# Aceder: http://localhost:3000
 ```
 
-A API fica em http://localhost:8000 e a documentação interativa em http://localhost:8000/docs.
+### Credenciais Demo (após seed)
 
-Se a base de dados for Docker e ainda não tiveres criado a tabela (volume já existente), executa:
-```bash
-docker compose exec db psql -U postgres -d monitor -f /docker-entrypoint-initdb.d/schema.sql
+```
+Email: demo@monitor.pt
+Password: demo12345
 ```
 
-**Testes** (não fazem chamadas reais à OpenAI):
+---
+
+## Estrutura do Projeto
+
+```
+monitor-financas/
+├── frontend/                    # Next.js 16 App Router
+│   ├── app/
+│   │   ├── layout.tsx          # Root layout + Providers + AmbientFoggyLight
+│   │   ├── globals.css         # Design tokens + @utility glass-* classes
+│   │   ├── page.tsx            # Home: ExpenseForm + ExpenseList
+│   │   ├── dashboard/page.tsx  # KPIs, gráficos, tabela, NetWorth
+│   │   ├── rendimentos/        # CRUD Rendimentos
+│   │   ├── contas/             # CRUD Contas + Património
+│   │   ├── despesas-fixas/     # CRUD Recorrentes
+│   │   ├── login/, register/   # Auth pages
+│   │   └── Providers.tsx       # Header, ChatAssistant, Toaster
+│   ├── components/
+│   │   ├── ui/                 # GlassPill, GlassButton (primitivas)
+│   │   ├── Header.tsx          # Sticky, accordion mobile, scroll blur
+│   │   ├── ChatAssistant.tsx   # Floating + modal, mobile dense glass
+│   │   ├── AmbientFoggyLight.tsx # Mouse-following volumetric fog
+│   │   └── ...domain components
+│   └── lib/api.ts              # apiFetch + types
+│
+├── backend/
+│   ├── app/
+│   │   ├── main.py             # FastAPI + CORS + routers
+│   │   ├── config.py           # Pydantic Settings (.env)
+│   │   ├── db.py               # SQLAlchemy engine + get_db
+│   │   ├── auth.py             # hash, verify, create_token
+│   │   ├── deps.py             # get_current_user (JWT cookie)
+│   │   ├── schemas.py          # Pydantic models
+│   │   ├── ai.py               # extract_from_text/image (Groq)
+│   │   └── routers/            # auth, expenses, incomes, accounts, recurring, summary, chat
+│   └── scripts/seed.py         # Seed idempotente demo data
+│
+├── docker-compose.yml
+├── README.md
+└── .github/workflows/test.yml  # CI
+```
+
+---
+
+## API Endpoints
+
+### Auth (`/api/auth`)
+| Método | Path | Descrição |
+|---|---|---|
+| POST | `/register` | Registo utilizador |
+| POST | `/login` | Login → cookie httpOnly + JWT |
+| POST | `/logout` | Apaga cookie |
+| GET | `/me` | User atual (valida JWT) |
+| PUT | `/password` | Alterar password (US-02) |
+
+### Despesas (`/api/expenses`)
+| Método | Path | Descrição |
+|---|---|---|
+| POST | `/preview/texto` | Preview IA (não grava) |
+| POST | `/preview/foto` | Preview IA (não grava) |
+| POST | `/extrato-imagem` | Preview IA de extrato bancário (US-06) |
+| GET | `/check-duplicate` | Verifica duplicados |
+| POST | `/confirm` | Confirma e grava |
+| GET | `/` | Lista com filtros |
+| GET | `/export` | Exportar CSV (US-23) |
+| PUT | `/{id}` | Atualiza |
+| DELETE | `/{id}` | Apaga |
+| POST | `/extrato` | Upload CSV/OFX |
+
+### Rendimentos (`/api/incomes`) — CRUD completo
+### Contas (`/api/accounts`) — CRUD + summary + snapshot
+### Despesas Fixas (`/api/recurring`) — CRUD + summary
+### Resumos (`/api`) — `/resumo`, `/resumo-financeiro`, `/resumo-historico`
+
+---
+
+## Seed Data (Demo)
+
 ```bash
 cd backend
-pytest
+source .venv/bin/activate
+PYTHONPATH=. python scripts/seed.py
 ```
 
-## 4. Frontend
+Cria utilizador `demo@monitor.pt` / `demo12345` com:
+- 3 contas (Corrente 2500€, Poupança 5000€, Crédito 0€)
+- 3 rendimentos mensais (2200€ cada, últimos 3 meses)
+- 35-40 despesas realistas distribuídas por 6 categorias
+- 3 despesas fixas (Renda 750€, Ginásio 30€, Seguro 480€/ano)
 
-O `create-next-app` não aceita uma pasta que já tenha ficheiros, por isso cria a base numa pasta nova e junta o código desta entrega:
+> **Idempotente**: corre quantas vezes quiser sem duplicar.
 
-Passos:
+---
 
+## Design System (FASE 6.6 + Mobile Polish)
+
+### Tokens CSS (`:root`)
+```css
+--color-base: #0A0A0F;           /* Near-black */
+--color-accent: #C0C0C8;         /* Metallic silver */
+--color-positive: #30D158;       /* Green */
+--color-negative: #FF453A;       /* Red */
+--radius-xl: 26px;               /* Glass cards */
+--ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+```
+
+### Utilitários `@utility` (Tailwind 4)
+| Classe | Uso |
+|---|---|
+| `glass-card` | Surface principal c/ radial highlight (`--mouse-x/--mouse-y`) |
+| `glass-pill` | Nav/actions c/ `:hover` + `[data-active]` magnifier bubble |
+| `glass-emerald/crimson/neutral` | Color tints semânticos |
+| `glass-glare` | Specular overlay |
+| `liquid-control` | Primary CTA (gradient + scale hover) |
+| `bar-coral/silver/emerald` | Chart bars |
+| `badge-*` | Category badges |
+
+### Mobile Polish
+- **Header**: Accordion nav (sem Sidebar), progressive scroll blur (trigger 12px), translucent vignette, dynamic blur height
+- **ChatAssistant**: Dense frosted glass mobile (`backdrop-blur-2xl`, `bg-[#080b10]/82`), `bottom-24` clearance
+- **Blank space**: Header `pt-4 pb-4`, grid child `min-h-0` para colapso real
+
+---
+
+## Acessibilidade (P0)
+
+- ✅ Skip link (`.skip-link` em `globals.css`, renderizado no `layout.tsx`)
+- ✅ Focus-visible consistente (`ring-2 ring-offset-2 ring-[var(--color-accent)]`)
+- ✅ ARIA labels em botões, inputs, dialogs
+- ✅ `prefers-reduced-motion` desativa animações
+- ✅ Contraste WCAG AA (texto branco sobre base escura)
+
+---
+
+## Testes & CI
+
+### Backend
 ```bash
-npx create-next-app@latest frontend-base --typescript --tailwind --eslint --app --src-dir=false --import-alias "@/*" --use-npm
-cp -r frontend/app frontend/components frontend/lib frontend/.env.local.example frontend-base/ 2>/dev/null
-rm -rf frontend && mv frontend-base frontend
-cd frontend
-npm install recharts
-cp .env.local.example .env.local               # confirma NEXT_PUBLIC_API_URL
-npm run dev
+cd backend
+source .venv/bin/activate
+pytest -v
 ```
 
-Se preferires, faz a base com `create-next-app`, copia manualmente as pastas `app/`, `components/` e `lib/`
-desta entrega para dentro dela (mantendo o `app/globals.css` gerado) e instala o `recharts`.
+### Frontend
+```bash
+cd frontend
+npm run build   # TypeScript + Turbopack build
+npm run lint    # ESLint
+```
 
-Abre http://localhost:3000. O backend tem de estar a correr para as ações funcionarem.
+### GitHub Actions (`.github/workflows/test.yml`)
+```yaml
+# Corre em PRs para main
+# - Backend: pytest + ruff
+# - Frontend: build + lint
+# - Docker build test
+```
 
-## 5. Variáveis de ambiente
+---
 
-| Serviço  | Variável              | Descrição                                              |
-|----------|-----------------------|--------------------------------------------------------|
-| backend  | `OPENAI_API_KEY`      | Chave da OpenAI (nunca a commits)                      |
-| backend  | `DATABASE_URL`        | URL do PostgreSQL (Supabase ou local)                  |
-| backend  | `MAX_UPLOAD_MB`       | Tamanho máximo das imagens (omissão 5)                 |
-| backend  | `CORS_ORIGINS`        | Origens permitidas, separadas por vírgulas             |
-| frontend | `NEXT_PUBLIC_API_URL` | URL do backend                                         |
+## Variáveis de Ambiente
 
-## 6. Decisões técnicas
+### Backend (`.env`)
+```env
+DATABASE_URL=postgresql://user:pass@localhost:5432/monitor_financas
+JWT_SECRET=super-secret-change-in-production
+JWT_ALGORITHM=HS256
+ACCESS_TOKEN_EXPIRE_MINUTES=60
+GROQ_API_KEY=gsk_xxxxxxxxxxxxxxxxxxxxxxxx
+CORS_ORIGINS=http://localhost:3000
+```
 
-- **Sem ORM completo:** as consultas SQL estão em `text()` do SQLAlchemy. São poucas e assim o código fica legível.
-- **Categoria inválida → "Outros"; data em falta → hoje; valor em falta → erro 422.** Nunca inventamos um montante.
-- **Imagens não são guardadas:** a foto é processada em memória e só os dados estruturados são gravados.
-- **Sem autenticação nesta versão.** Fica como próximo passo (ver abaixo).
-- **Sugestões geradas a cada pedido de `/api/resumo`.** Simples e barato; se o custo crescer, convém guardar em cache.
+### Frontend (`.env.local`)
+```env
+NEXT_PUBLIC_API_URL=http://localhost:8000
+```
 
-## 7. Deploy
+---
 
-**Backend (Render ou Railway)**
-- Build: `pip install -r requirements.txt`
-- Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- Variáveis: `OPENAI_API_KEY`, `DATABASE_URL`, `MAX_UPLOAD_MB`, `CORS_ORIGINS` (inclui o domínio do Vercel, ex. `https://monitor.vercel.app`)
+## Decisões Técnicas Relevantes
 
-**Frontend (Vercel)**
-- Importa o repositório, define o *Root Directory* como `frontend`.
-- Variável: `NEXT_PUBLIC_API_URL` com o URL do backend em produção.
+1. **SQLAlchemy Core (não ORM)** — SQL explícito, performance, controle total
+2. **Cookie httpOnly + JWT** — Seguro contra XSS, CSRF via SameSite=Lax
+3. **Preview/Confirm flow** — IA extrai → user valida → confirma (zero "alucinações" gravadas)
+4. **Deduplicação ±5%/±3d** — Heurística conservadora, user decide no preview
+5. **Tailwind CSS 4 `@utility`** — Classes CSS reais, zero runtime, compatível Turbopack
+6. **Lazy-loaded Recharts** — `next/dynamic(ssr:false)` evita `window` no servidor
+7. **Ambient background fixo** — Radial gradients em `#06080a`, não scroll
+8. **Grid collapse mobile** — `grid-rows-[0fr]` + `min-h-0` no filho = 0px real
 
-## 8. Próximos passos
+---
 
-- Autenticação (utilizador por conta, linhas de despesas isoladas por utilizador)
-- Edição e eliminação de despesas
-- Cache das sugestões de poupança
+## Licença
 
-## Nota de custos
+Projeto académico — Engenharia de Software II.
 
-Com `gpt-4o-mini`, uma extração de texto consome poucas centenas de tokens e uma foto de talão cerca de
-alguns milhares (a imagem conta como tokens). Na prática, dezenas de registos por mês custam cêntimos.
-Cada visita ao dashboard faz uma chamada extra para as sugestões. Os planos Free de Supabase, Render/Railway
-e Vercel cobrem o uso pessoal.
+---
 
-## Lista de verificação manual
+## Autor
 
-- [ ] `uvicorn app.main:app --reload` arranca sem erros e `/api/health` responde `{"ok": true}`
-- [ ] `npm run dev` arranca sem erros e a página inicial carrega
-- [ ] Registar "Almoço 12.50€" cria uma linha na tabela
-- [ ] Enviar uma foto de talão (JPG/PNG) cria uma despesa
-- [ ] Enviar um ficheiro de 6 MB ou um GIF recebe a mensagem de erro em português
-- [ ] `/api/resumo` devolve totais e sugestões
-- [ ] O dashboard mostra o gráfico com dados reais
-- [ ] `pytest` passa sem chave da OpenAI válida
-- [ ] Nenhuma chave aparece no código versionado (`git grep -i "sk-"`)
+Desenvolvido como trabalho prático de **Engenharia de Software II**.

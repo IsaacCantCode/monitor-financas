@@ -53,7 +53,7 @@ export default function ChatAssistant() {
       });
       const data: ChatResponse = await res.json();
       setMessages((prev) => [...prev, { role: "assistant", content: data.response }]);
-    } catch (err) {
+    } catch {
       setMessages((prev) => [...prev, { role: "assistant", content: "Erro de ligação. Tenta novamente." }]);
     } finally {
       setLoading(false);
@@ -77,7 +77,7 @@ export default function ChatAssistant() {
   const toggleButton = (
     <button
       onClick={() => setIsOpen(!isOpen)}
-      className="fixed bottom-4 right-4 z-[var(--z-toast)] h-14 w-14 rounded-full bg-[var(--color-accent)] text-[var(--color-base)] shadow-[var(--shadow-lg)] hover:bg-[var(--color-accent-hover)] transition-colors flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:ring-offset-2"
+      className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full liquid-control flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:ring-offset-2"
       aria-label={isOpen ? "Fechar chat" : "Abrir assistente"}
       aria-expanded={isOpen}
     >
@@ -98,14 +98,19 @@ export default function ChatAssistant() {
     <div
       ref={messagesContainerRef}
       className={`
-        fixed z-[var(--z-modal)] flex flex-col bg-[var(--color-surface)] shadow-[var(--shadow-xl)] border border-[var(--border-hairline)]
-        inset-x-0 bottom-0 h-[85vh] rounded-t-[var(--radius-xl)]
-        sm:inset-auto sm:bottom-20 sm:right-4 sm:h-[500px] sm:w-[400px] sm:rounded-[var(--radius-xl)]
+        fixed z-[var(--z-modal)] flex flex-col glass-card shadow-[var(--shadow-xl)]
+        inset-x-0 bottom-0 h-[85vh] rounded-t-[24px]
+        max-md:bg-[#080b10]/82 max-md:backdrop-blur-2xl max-md:backdrop-saturate-150 max-md:border-white/20 max-md:shadow-[0_24px_60px_rgba(0,0,0,0.85)]
+        max-md:bottom-24
+        sm:inset-auto sm:bottom-20 sm:right-4 sm:h-[500px] sm:w-[400px] sm:rounded-[24px]
         animate-slide-up overflow-hidden
       `}
       role="dialog"
       aria-label="Assistente Financeiro"
       aria-modal="true"
+      style={{
+        WebkitBackdropFilter: "blur(32px) saturate(150%)",
+      }}
     >
       <style jsx>{`
         @keyframes slideUp {
@@ -115,21 +120,21 @@ export default function ChatAssistant() {
       `}</style>
 
       {/* Header */}
-      <header className="flex items-center justify-between p-3 sm:p-4 border-b border-[var(--border-hairline)] bg-[var(--color-base)] shrink-0">
+      <header className="flex items-center justify-between p-3 sm:p-4 border-b border-white/10 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-[var(--color-accent-muted)] flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-[var(--color-accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center flex-shrink-0">
+            <svg className="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
             </svg>
           </div>
           <div className="min-w-0">
-            <h3 className="font-semibold text-[var(--color-text-primary)] truncate">Assistente Financeiro</h3>
-            <p className="text-xs text-[var(--color-text-tertiary)] truncate">Powered by Gemini</p>
+            <h3 className="font-semibold text-white truncate">Assistente Financeiro</h3>
+            <p className="text-xs text-white/40 truncate">Powered by Gemini</p>
           </div>
         </div>
         <button
           onClick={() => setIsOpen(false)}
-          className="p-3 rounded-[var(--radius-md)] text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--border-hover)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center flex-shrink-0"
+          className="p-3 rounded-[var(--radius-md)] text-white/50 hover:text-white hover:bg-white/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center flex-shrink-0"
           aria-label="Fechar chat"
         >
           <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -139,15 +144,15 @@ export default function ChatAssistant() {
       </header>
 
       {/* Period Selector */}
-      <div className="px-3 sm:px-4 py-2 border-b border-[var(--border-hairline)] bg-[var(--color-base)] shrink-0">
-        <label htmlFor="chat-periodo" className="text-xs font-medium text-[var(--color-text-secondary)] mr-2">
+      <div className="px-3 sm:px-4 py-2 border-b border-white/10 shrink-0">
+        <label htmlFor="chat-periodo" className="text-xs font-medium text-white/60 mr-2">
           Período:
         </label>
         <select
           id="chat-periodo"
           value={periodo}
           onChange={(e) => setPeriodo(e.target.value as typeof periodo)}
-          className="text-sm border border-[var(--border-input)] rounded-[var(--radius-md)] px-2 py-1 bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]"
+          className="glass-input text-sm px-4 py-2 w-full sm:w-auto"
         >
           <option value="semanal">Semanal (7 dias)</option>
           <option value="mensal">Mensal (30 dias)</option>
@@ -162,7 +167,7 @@ export default function ChatAssistant() {
       {/* Messages */}
       <div className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3" ref={messagesContainerRef}>
         {messages.length === 0 && (
-          <div className="text-center text-[var(--color-text-tertiary)] py-8">
+          <div className="text-center text-white/40 py-8">
             <p className="font-medium">Olá! Como posso ajudar?</p>
             <p className="text-sm mt-1">Pergunta-me sobre os teus gastos ou pede para adicionar/remover despesas.</p>
           </div>
@@ -172,8 +177,8 @@ export default function ChatAssistant() {
             <div
               className={`max-w-[85%] rounded-[var(--radius-xl)] px-4 py-2.5 ${
                 msg.role === "user"
-                  ? "bg-[var(--color-accent)] text-[var(--color-base)] rounded-br-none"
-                  : "bg-[var(--color-muted)] text-[var(--color-text-primary)] rounded-bl-none"
+                  ? "bg-indigo-500/20 text-white rounded-br-none"
+                  : "bg-white/5 text-white rounded-bl-none"
               }`}
             >
               <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
@@ -182,11 +187,11 @@ export default function ChatAssistant() {
         ))}
         {loading && (
           <div className="flex justify-start">
-            <div className="bg-[var(--color-muted)] text-[var(--color-text-tertiary)] rounded-[var(--radius-xl)] rounded-bl-none px-4 py-2.5 flex items-center gap-2">
+            <div className="bg-white/5 text-white/50 rounded-[var(--radius-xl)] rounded-bl-none px-4 py-2.5 flex items-center gap-2">
               <div className="flex gap-1">
-                <span className="w-2 h-2 bg-[var(--color-text-tertiary)] rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                <span className="w-2 h-2 bg-[var(--color-text-tertiary)] rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                <span className="w-2 h-2 bg-[var(--color-text-tertiary)] rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                <span className="w-2 h-2 bg-white/40 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+                <span className="w-2 h-2 bg-white/40 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+                <span className="w-2 h-2 bg-white/40 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
               </div>
               <span className="text-sm">A pensar...</span>
             </div>
@@ -197,8 +202,8 @@ export default function ChatAssistant() {
 
       {/* Quick Actions */}
       {messages.length === 0 && (
-        <div className="p-3 sm:p-4 border-t border-[var(--border-hairline)] bg-[var(--color-base)] shrink-0">
-          <p className="text-xs text-[var(--color-text-tertiary)] mb-2">Sugestões rápidas:</p>
+        <div className="p-3 sm:p-4 border-t border-white/10 shrink-0">
+          <p className="text-xs text-white/40 mb-2">Sugestões rápidas:</p>
           <div className="flex flex-wrap gap-2">
             {quickActions.map((action) => (
               <button
@@ -207,7 +212,7 @@ export default function ChatAssistant() {
                   setInput(action.msg);
                   sendMessage();
                 }}
-                className="text-xs px-3 py-1.5 bg-[var(--color-surface)] border border-[var(--border-hairline)] rounded-full hover:bg-[var(--border-hover)] transition-colors text-[var(--color-text-secondary)]"
+                className="glass-pill text-xs font-medium text-white/70"
               >
                 {action.label}
               </button>
@@ -217,7 +222,7 @@ export default function ChatAssistant() {
       )}
 
       {/* Input */}
-      <footer className="p-3 sm:p-4 border-t border-[var(--border-hairline)] bg-[var(--color-base)] shrink-0">
+      <footer className="p-3 sm:p-4 border-t border-white/10 shrink-0">
         <div className="flex gap-2">
           <input
             type="text"
@@ -225,14 +230,14 @@ export default function ChatAssistant() {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Pergunta sobre os teus gastos..."
-            className="flex-1 px-4 py-2 border border-[var(--border-input)] rounded-full text-sm bg-[var(--color-surface)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]"
+            className="glass-input flex-1 px-4 py-2 rounded-full text-sm"
             disabled={loading}
             autoFocus
           />
           <button
             onClick={sendMessage}
             disabled={!input.trim() || loading}
-            className="px-6 py-2 bg-[var(--color-accent)] text-[var(--color-base)] rounded-full text-sm font-medium hover:bg-[var(--color-accent-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex-shrink-0"
+            className="glass-pill px-6 py-2 text-sm font-medium text-white bg-indigo-500/20 hover:bg-indigo-500/30 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Enviar
           </button>

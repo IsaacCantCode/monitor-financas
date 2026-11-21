@@ -263,3 +263,12 @@ class TokenWithUser(BaseModel):
     access_token: str
     token_type: str
     user: UserOut
+
+
+# =============================================================================
+# PERFIL
+# =============================================================================
+
+class PasswordUpdate(BaseModel):
+    old_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8)

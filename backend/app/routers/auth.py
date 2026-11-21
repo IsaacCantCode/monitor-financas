@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..auth import hash_password, verify_password, create_access_token
 from ..deps import get_current_user
-from ..schemas import UserCreate, UserOut, TokenWithUser
+from ..schemas import UserCreate, UserOut, TokenWithUser, PasswordUpdate
 from ..config import settings
 
 router = APIRouter()
@@ -93,3 +93,27 @@ def logout():
 @router.get("/me", response_model=UserOut)
 def me(current_user: dict = Depends(get_current_user)):
     return current_user
+
+
+@router.put("/password", status_code=204)
+def update_password(
+    payload: PasswordUpdate,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    # Verificar old_password
+    row = db.execute(
+        text("SELECT password_hash FROM users WHERE id = :id"),
+        {"id": current_user["id"]},
+    ).mappings().first()
+
+    if not row or not verify_password(payload.old_password, row["password_hash"]):
+        raise HTTPException(401, "Password atual incorreta")
+
+    # Atualizar password
+    new_hash = hash_password(payload.new_password)
+    db.execute(
+        text("UPDATE users SET password_hash = :hash WHERE id = :id"),
+        {"hash": new_hash, "id": current_user["id"]},
+    )
+    db.commit()

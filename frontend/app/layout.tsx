@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import Providers from "./Providers";
+import AmbientFoggyLight from "@/components/AmbientFoggyLight";
 
 export const metadata: Metadata = {
   title: "Monitor de Finanças",
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main-content" className="skip-link">
           Saltar para conteúdo principal
         </a>
+        <AmbientFoggyLight />
         <Providers>{children}</Providers>
       </body>
     </html>

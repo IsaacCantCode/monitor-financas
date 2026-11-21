@@ -27,9 +27,9 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
 
   if (!data || data.length === 0) {
     return (
-      <div className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] p-8 text-center">
-        <p className="text-[var(--color-text-tertiary)]">Sem dados para o gráfico</p>
-        <p className="text-sm text-[var(--color-text-tertiary)] mt-1">Adicione rendimentos e despesas para ver a evolução</p>
+      <div className="glass-card p-8 text-center">
+        <p className="text-white/50">Sem dados para o gráfico</p>
+        <p className="text-sm text-white/40 mt-1">Adicione rendimentos e despesas para ver a evolução</p>
       </div>
     );
   }
@@ -43,8 +43,8 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
   const hasFixedExpenses = data.some(d => (d.despesas_fixas ?? 0) > 0);
 
   return (
-    <div className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] p-6 shadow-[var(--shadow-sm)] border border-[var(--border-hairline)]">
-      <h3 className="text-lg font-semibold text-[var(--color-text-primary)] mb-4">Evolução Mensal</h3>
+    <div className="glass-card p-6">
+      <h3 className="text-lg font-semibold text-white mb-4">Evolução Mensal</h3>
       <div className="h-72">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -88,7 +88,7 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
             <Bar
               dataKey="rendimento"
               name="Rendimento"
-              fill="var(--color-positive)"
+              className="bar-coral"
               radius={[4, 4, 0, 0]}
               maxBarSize={40}
               stackId={stacked ? "a" : undefined}
@@ -98,7 +98,7 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
                 <Bar
                   dataKey="despesas_fixas"
                   name="Despesas Fixas"
-                  fill="var(--color-negative)"
+                  className="bar-silver"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
                   stackId="b"
@@ -106,7 +106,7 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
                 <Bar
                   dataKey="despesas_variaveis"
                   name="Despesas Variáveis"
-                  fill="var(--color-warning)"
+                  className="bar-emerald"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
                   stackId="b"
@@ -116,7 +116,7 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
               <Bar
                 dataKey="despesas"
                 name="Despesas"
-                fill="var(--color-negative)"
+                className="bar-silver"
                 radius={[4, 4, 0, 0]}
                 maxBarSize={40}
                 stackId={stacked ? "b" : undefined}
@@ -125,7 +125,7 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
             <Bar
               dataKey="poupanca"
               name="Poupança"
-              fill="var(--color-accent)"
+              className="bar-emerald"
               radius={[4, 4, 0, 0]}
               maxBarSize={40}
               stackId={stacked ? "c" : undefined}

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Account, obterContas, criarConta, atualizarConta, apagarConta, obterResumoContas, AccountSummary } from "@/lib/api";
 import NetWorthCard from "@/components/NetWorthCard";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/format";
+import { GlassPill } from "@/components/ui";
 
 const ACCOUNT_TYPES = ["corrente", "poupanca", "investimento", "credito"] as const;
 
@@ -72,7 +73,7 @@ export default function ContasPage() {
     is_asset: true,
   });
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -87,11 +88,12 @@ export default function ContasPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -151,17 +153,17 @@ export default function ContasPage() {
   return (
     <div className="space-y-[var(--space-section-gap-lg)]">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-xl sm:text-2xl font-bold text-[var(--color-text-primary)]">Contas e Poupanças</h1>
-        <button
+        <h1 className="text-xl sm:text-2xl font-bold text-white">Contas e Poupanças</h1>
+        <GlassPill
           onClick={() => { resetForm(); setShowForm(true); }}
-          className="px-4 py-2 bg-[var(--color-accent)] text-[var(--color-base)] rounded-[var(--radius-lg)] font-medium hover:bg-[var(--color-accent-hover)] transition-colors w-full sm:w-auto"
+          className="liquid-control"
         >
           + Nova Conta
-        </button>
+        </GlassPill>
       </div>
 
       {error && (
-        <div className="bg-[var(--color-negative-muted)] border border-[var(--color-negative)] text-[var(--color-negative)] px-4 py-3 rounded-[var(--radius-lg)]" role="alert">
+        <div className="glass-card glass-neutral p-4 border border-red-500/30 bg-red-500/5" role="alert">
           {error}
         </div>
       )}
@@ -170,43 +172,41 @@ export default function ContasPage() {
       <NetWorthCard data={summary} />
 
       {/* Lista de Contas */}
-      <div className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] border border-[var(--border-hairline)] overflow-hidden">
+      <div className="glass-card glass-neutral p-4 sm:p-6 overflow-hidden">
         {loading ? (
-          <div className="p-[var(--space-card-padding-lg)] text-center">
+          <div className="text-center py-8">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--color-accent)]"></div>
-            <p className="text-[var(--color-text-tertiary)] mt-2">A carregar...</p>
+            <p className="text-white/50 mt-2">A carregar...</p>
           </div>
         ) : contas.length === 0 ? (
-          <div className="p-[var(--space-card-padding-lg)] sm:p-[var(--space-6)] text-center">
-            <svg className="mx-auto h-10 w-10 sm:h-12 sm:w-12 text-[var(--color-text-tertiary)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="p-8 text-center">
+            <svg className="mx-auto h-10 w-10 sm:h-12 sm:w-12 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
             </svg>
-            <h3 className="mt-[var(--space-3)] text-lg sm:text-xl text-[var(--color-text-primary)]">Sem contas registadas</h3>
-            <p className="text-[var(--color-text-tertiary)] mt-[var(--space-2)]">Adicione a sua primeira conta para acompanhar o património</p>
-            <button
+            <h3 className="mt-4 text-lg sm:text-xl text-white">Sem contas registadas</h3>
+            <p className="text-white/40 mt-2">Adicione a sua primeira conta para acompanhar o património</p>
+            <GlassPill
               onClick={() => { resetForm(); setShowForm(true); }}
-              className="mt-[var(--space-4)] px-4 py-2 bg-[var(--color-accent)] text-[var(--color-base)] rounded-[var(--radius-lg)] font-medium hover:bg-[var(--color-accent-hover)]"
+              className="mt-4 liquid-control"
             >
               Adicionar Conta
-            </button>
+            </GlassPill>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--space-section-gap)] p-[var(--space-card-padding)] sm:p-[var(--space-card-padding-lg)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[var(--space-section-gap)]">
             {contas.map((conta) => (
               <div
                 key={conta.id}
-                className={`p-[var(--space-card-padding)] sm:p-[var(--space-card-padding-lg)] rounded-[var(--radius-xl)] border border-[var(--border-hairline)] transition-shadow hover:shadow-[var(--shadow-md)] min-w-0 ${
-                  conta.is_asset ? "bg-[var(--color-positive-muted)]" : "bg-[var(--color-negative-muted)]"
-                }`}
+                className="glass-card glass-neutral p-6 min-w-0"
               >
                 <div className="flex items-start justify-between gap-2 mb-3">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className={`p-2 rounded-[var(--radius-lg)] flex-shrink-0 ${getTypeColor(conta.type)}`}>
+                    <div className={`p-2 rounded-[var(--radius-lg)] flex-shrink-0 bg-white/5 ${getTypeColor(conta.type)}`}>
                       {getTypeIcon(conta.type)}
                     </div>
                     <div className="min-w-0">
-                      <h3 className="font-semibold text-[var(--color-text-primary)] truncate">{conta.name}</h3>
-                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${getTypeColor(conta.type)} flex-shrink-0`}>
+                      <h3 className="font-semibold text-white truncate">{conta.name}</h3>
+                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full bg-white/5 ${getTypeColor(conta.type)} flex-shrink-0`}>
                         {typeLabels[conta.type]}
                         {!conta.is_asset && " (Passivo)"}
                       </span>
@@ -215,7 +215,7 @@ export default function ContasPage() {
                   <div className="flex gap-1 flex-shrink-0">
                     <button
                       onClick={() => handleEdit(conta)}
-                      className="p-3 rounded-[var(--radius-md)] text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] hover:bg-[var(--border-hover)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                      className="p-3 rounded-[var(--radius-md)] text-white/50 hover:text-white hover:bg-white/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                       aria-label="Editar"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -224,7 +224,7 @@ export default function ContasPage() {
                     </button>
                     <button
                       onClick={() => handleDelete(conta.id)}
-                      className="p-3 rounded-[var(--radius-md)] text-[var(--color-negative)] hover:text-[var(--color-negative-hover)] hover:bg-[var(--color-negative-muted)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+                      className="p-3 rounded-[var(--radius-md)] text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
                       aria-label="Apagar"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -236,10 +236,10 @@ export default function ContasPage() {
 
                 <div className="space-y-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-[var(--color-text-tertiary)]">Saldo inicial</span>
+                    <span className="text-xs text-white/50">Saldo inicial</span>
                     <span
                       className={`text-sm font-medium tabular-nums ${
-                        conta.is_asset ? "text-[var(--color-positive)]" : "text-[var(--color-negative)]"
+                        conta.is_asset ? "text-green-400" : "text-red-400"
                       }`}
                       title={formatCurrency(conta.balance_inicial)}
                     >
@@ -247,10 +247,10 @@ export default function ContasPage() {
                     </span>
                   </div>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-xs text-[var(--color-text-tertiary)]">Saldo atual</span>
+                    <span className="text-xs text-white/50">Saldo atual</span>
                     <span
                       className={`text-xl sm:text-2xl font-bold tabular-nums truncate ${
-                        conta.is_asset ? "text-[var(--color-positive)]" : "text-[var(--color-negative)]"
+                        conta.is_asset ? "text-green-400" : "text-red-400"
                       }`}
                       title={formatCurrency(conta.saldo_atual)}
                     >
@@ -259,10 +259,10 @@ export default function ContasPage() {
                   </div>
                 </div>
 
-                <div className="text-xs text-[var(--color-text-tertiary)] truncate">
+                <div className="text-xs text-white/40 truncate">
                   Atualizado em {new Date(conta.updated_at).toLocaleDateString("pt-PT")}
                 </div>
-                <div className="text-xs text-[var(--color-text-tertiary)] italic">
+                <div className="text-xs text-white/40 italic">
                   Saldo atual = inicial + rendimentos − despesas
                 </div>
               </div>
@@ -273,26 +273,26 @@ export default function ContasPage() {
 
       {showForm && (
         <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-[var(--color-elevated)] rounded-[var(--radius-xl)] p-[var(--space-card-padding-lg)] w-full max-w-md max-h-[90vh] overflow-y-auto shadow-[var(--shadow-xl)]">
-            <h2 className="text-xl font-bold text-[var(--color-text-primary)] mb-[var(--space-4)]">
+          <div className="glass-card glass-neutral p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" style={{borderRadius: '24px'}}>
+            <h2 className="text-xl font-bold text-white mb-[var(--space-4)]">
               {editingId ? "Editar Conta" : "Nova Conta"}
             </h2>
             <form onSubmit={handleSubmit} className="space-y-[var(--space-4)] max-w-md">
               <div>
-                <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Nome *</label>
+                <label className="block text-sm font-medium text-white/60 mb-1">Nome *</label>
                 <input
                   type="text"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="Ex: Conta Corrente, Poupança, Cartão Visa"
-                  className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                  className="glass-input w-full px-4 py-3"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--space-4)]">
                 <div>
-                  <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Tipo *</label>
+                  <label className="block text-sm font-medium text-white/60 mb-1">Tipo *</label>
                   <select
                     value={formData.type}
                     onChange={(e) => {
@@ -303,7 +303,7 @@ export default function ContasPage() {
                         is_asset: type !== "credito",
                       });
                     }}
-                    className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                    className="glass-input w-full px-4 py-3"
                     required
                   >
                     {ACCOUNT_TYPES.map((type) => (
@@ -314,11 +314,11 @@ export default function ContasPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">É ativo? *</label>
+                  <label className="block text-sm font-medium text-white/60 mb-1">É ativo? *</label>
                   <select
                     value={formData.is_asset.toString()}
                     onChange={(e) => setFormData({ ...formData, is_asset: e.target.value === "true" })}
-                    className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                    className="glass-input w-full px-4 py-3"
                     required
                   >
                     <option value="true">Sim (Ativo)</option>
@@ -328,16 +328,16 @@ export default function ContasPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">Saldo inicial (€) *</label>
+                <label className="block text-sm font-medium text-white/60 mb-1">Saldo inicial (€) *</label>
                 <input
                   type="number"
                   step="0.01"
                   value={formData.balance_inicial}
                   onChange={(e) => setFormData({ ...formData, balance_inicial: parseFloat(e.target.value) || 0 })}
-                  className="w-full px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
+                  className="glass-input w-full px-4 py-3"
                   required
                 />
-                <p className="text-xs text-[var(--color-text-tertiary)] mt-1">
+                <p className="text-xs text-white/40 mt-1">
                   O saldo atual é calculado automaticamente a partir das transações associadas a esta conta.
                 </p>
               </div>
@@ -346,13 +346,13 @@ export default function ContasPage() {
                 <button
                   type="button"
                   onClick={cancelForm}
-                  className="px-4 py-2 border border-[var(--border-hairline)] text-[var(--color-text-secondary)] rounded-[var(--radius-md)] hover:bg-[var(--border-hover)] transition-colors"
+                  className="glass-pill font-medium text-white/70"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[var(--color-accent)] text-[var(--color-base)] rounded-[var(--radius-md)] hover:bg-[var(--color-accent-hover)] transition-colors"
+                  className="liquid-control"
                 >
                   {editingId ? "Atualizar" : "Criar"}
                 </button>

@@ -16,23 +16,23 @@ interface FixedExpensesCardProps {
 
 export default function FixedExpensesCard({ summary }: FixedExpensesCardProps) {
   return (
-    <div className="bg-[var(--color-surface)] rounded-[var(--radius-lg)] border border-[var(--border-hairline)] p-[var(--space-card-padding)] sm:p-[var(--space-card-padding-lg)]">
+    <div className="liquid-card p-6">
       <h2 className="text-sm font-semibold text-[var(--color-text-primary)] mb-[var(--space-4)]">Encargos Fixos</h2>
 
       {/* Main metrics row */}
       <div className="grid grid-cols-2 gap-[var(--space-section-gap)] mb-[var(--space-section-gap-lg)]">
-        <div className="bg-[var(--color-accent-muted)] rounded-[var(--radius-md)] p-[var(--space-card-padding)]">
+        <div className="rounded-[var(--radius-md)] p-[var(--space-card-padding)] bg-white/5">
           <p className="text-xs font-medium text-[var(--color-accent)] uppercase tracking-wider">Mensal (normalizado)</p>
           <p className="text-2xl sm:text-3xl font-bold text-[var(--color-accent)] mt-1 tabular-nums">{formatCurrency(summary.total_mensal)}</p>
         </div>
-        <div className="bg-[var(--color-accent-muted)] rounded-[var(--radius-md)] p-[var(--space-card-padding)]">
+        <div className="rounded-[var(--radius-md)] p-[var(--space-card-padding)] bg-white/5">
           <p className="text-xs font-medium text-[var(--color-accent)] uppercase tracking-wider">Anual (normalizado)</p>
           <p className="text-2xl sm:text-3xl font-bold text-[var(--color-accent)] mt-1 tabular-nums">{formatCurrency(summary.total_anual)}</p>
         </div>
       </div>
 
       {/* Active count */}
-      <div className="flex items-center justify-between mb-[var(--space-4)] p-3 bg-[var(--border-hairline)] rounded-[var(--radius-md)]">
+      <div className="flex items-center justify-between mb-[var(--space-4)] p-3 rounded-[var(--radius-md)] bg-white/5">
         <span className="text-sm font-medium text-[var(--color-text-secondary)]">Despesas ativas</span>
         <span className="text-xl font-bold text-[var(--color-text-primary)] tabular-nums">{summary.count_ativas}</span>
       </div>
