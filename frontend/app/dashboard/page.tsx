@@ -1,18 +1,21 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { toast } from "sonner";
-import CategoryChart from "@/components/CategoryChart";
 import Suggestions from "@/components/Suggestions";
-import KpiCards from "@/components/KpiCards";
-import IncomeExpenseChart from "@/components/IncomeExpenseChart";
-import NetWorthCard from "@/components/NetWorthCard";
-import FixedExpensesCard from "@/components/FixedExpensesCard";
-import ExpenseTable from "@/components/ExpenseTable";
 import ExpenseFilters from "@/components/ExpenseFilters";
 import EditExpenseModal from "@/components/EditExpenseModal";
 import DeleteExpenseDialog from "@/components/DeleteExpenseDialog";
 import { formatCurrency } from "@/lib/format";
+
+// Dynamic imports for heavy Recharts components (lazy-loaded, no SSR)
+const CategoryChart = dynamic(() => import("@/components/CategoryChart"), { ssr: false });
+const IncomeExpenseChart = dynamic(() => import("@/components/IncomeExpenseChart"), { ssr: false });
+const KpiCards = dynamic(() => import("@/components/KpiCards"), { ssr: false });
+const NetWorthCard = dynamic(() => import("@/components/NetWorthCard"), { ssr: false });
+const FixedExpensesCard = dynamic(() => import("@/components/FixedExpensesCard"), { ssr: false });
+const ExpenseTable = dynamic(() => import("@/components/ExpenseTable"), { ssr: false });
 import {
   obterResumoFinanceiro,
   obterResumoContas,
@@ -107,7 +110,7 @@ export default function DashboardPage() {
     } finally {
       setLoadingExpenses(false);
     }
-  }, [expenseFilters]);
+  }, [expenseFilters.categoria, expenseFilters.periodo, expenseFilters.search, expenseFilters.source, expenseFilters.limite, expenseFilters.offset]);
 
   const handleEdit = useCallback(async (expense: Expense, dados: { merchant: string; amount: number; expense_date: string; category: string; account_id: string | null; notes: string | null }) => {
     try {
@@ -129,12 +132,15 @@ export default function DashboardPage() {
   }, [expenses, handleEdit]);
 
   const handleDelete = useCallback(async (id: string) => {
+    console.log('[Dashboard] handleDelete called for:', id);
     try {
       await apagarDespesa(id);
+      console.log('[Dashboard] apagarDespesa succeeded');
       toast.success("Despesa apagada");
       setExpenseToDelete(null);
       await Promise.all([carregarDashboard(), carregarDespesas()]);
     } catch (err) {
+      console.error('[Dashboard] handleDelete error:', err);
       toast.error(err instanceof Error ? err.message : "Erro ao apagar");
       throw err;
     }
@@ -148,8 +154,27 @@ export default function DashboardPage() {
     carregarDespesas();
   }, [carregarDespesas]);
 
-  if (erro) return <p className="text-sm text-red-600">{erro}</p>;
-  if (!resumo) return <p className="text-sm text-slate-500">A carregar...</p>;
+  // Stable sorted expenses - prevents render loop from unstable sort
+  // Must be before conditional returns to maintain hook order
+  const sortedExpenses = useMemo(() => {
+    return [...expenses].sort((a, b) => {
+      // Primary: expense_date DESC
+      const dateA = new Date(a.expense_date).getTime();
+      const dateB = new Date(b.expense_date).getTime();
+      if (dateB !== dateA) return dateB - dateA;
+
+      // Secondary: created_at DESC
+      const createdA = new Date(a.created_at).getTime();
+      const createdB = new Date(b.created_at).getTime();
+      if (createdB !== createdA) return createdB - createdA;
+
+      // Tertiary: id ASC (final tiebreaker)
+      return a.id.localeCompare(b.id);
+    });
+  }, [expenses]);
+
+  if (erro) return <p className="text-sm text-[var(--color-negative)]">{erro}</p>;
+  if (!resumo) return <p className="text-sm text-[var(--color-text-tertiary)]">A carregar...</p>;
 
   // Preparar dados para o gráfico de evolução (últimos 6 meses)
   const formatMonth = (mes: string) => {
@@ -193,12 +218,12 @@ export default function DashboardPage() {
 
   return (
     <>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-xl font-semibold text-slate-900">{PERIOD_LABELS[periodo]}</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-[var(--space-section-gap-lg)]">
+        <h1 className="text-xl font-semibold text-[var(--color-text-primary)]">{PERIOD_LABELS[periodo]}</h1>
         <select
           value={periodo}
           onChange={(e) => setPeriodo(e.target.value as Periodo)}
-          className="border border-slate-300 rounded px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="max-w-[280px] border border-[var(--border-input)] rounded-[var(--radius-md)] px-3 py-2 text-sm bg-[var(--color-surface)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)]"
         >
           {PERIODOS.map((p) => (
             <option key={p.value} value={p.value}>
@@ -208,20 +233,20 @@ export default function DashboardPage() {
         </select>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI Cards - Fixed grid: 2 cols mobile, 4 desktop */}
       <KpiCards data={resumo} />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-[var(--space-section-gap-lg)] mt-[var(--space-section-gap-lg)]">
         {/* Coluna principal: gráfico + sugestões + despesas */}
         <div className="lg:col-span-2 space-y-6">
           <IncomeExpenseChart data={chartData} stacked={hasFixedExpenses} />
           <CategoryChart totais={resumo.por_categoria_despesa} />
 
           {/* Despesas - Tabela com filtros */}
-          <section className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 space-y-4">
+          <section className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] border border-[var(--border-hairline)] p-[var(--space-card-padding-lg)] space-y-[var(--space-section-gap)]">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Despesas</h2>
-              <span className="text-sm text-gray-500 dark:text-gray-400">
+              <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Despesas</h2>
+              <span className="text-sm text-[var(--color-text-tertiary)]">
                 {expenses.length} {expenses.length === 1 ? "despesa" : "despesas"}
               </span>
             </div>
@@ -229,7 +254,7 @@ export default function DashboardPage() {
             <ExpenseFilters filtros={expenseFilters} onChange={handleFilterChange} />
 
             <ExpenseTable
-              expenses={expenses}
+              expenses={sortedExpenses}
               loading={loadingExpenses}
               onEdit={setExpenseToEdit}
               onDelete={setExpenseToDelete}
@@ -238,10 +263,10 @@ export default function DashboardPage() {
 
             {/* Load more button - placeholder for future pagination */}
             {expenses.length >= (expenseFilters.limite || 50) && (
-              <div className="text-center pt-2">
+              <div className="text-center pt-[var(--space-2)]">
                 <button
                   onClick={() => setExpenseFilters((prev) => ({ ...prev, offset: (prev.offset || 0) + (prev.limite || 50) }))}
-                  className="px-4 py-2 text-sm font-medium text-blue-600 hover:text-blue-500 hover:underline"
+                  className="px-4 py-2 text-sm font-medium text-[var(--color-accent)] hover:text-[var(--color-accent-hover)] hover:underline"
                 >
                   Carregar mais
                 </button>
@@ -253,7 +278,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Sidebar: Património Líquido + Encargos Fixos */}
-        <div className="space-y-6">
+        <div className="space-y-[var(--space-section-gap-lg)]">
           <NetWorthCard data={contasSummary} />
 
           {despesasFixasSummary && despesasFixasSummary.count_ativas > 0 && (
@@ -261,30 +286,30 @@ export default function DashboardPage() {
           )}
 
           {/* Resumo rápido */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl p-4 border border-gray-200 dark:border-gray-700">
-            <h3 className="font-semibold text-slate-900 dark:text-white mb-3">Detalhe do Período</h3>
-            <dl className="space-y-3 text-sm">
+          <div className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] p-[var(--space-card-padding-lg)] border border-[var(--border-hairline)]">
+            <h3 className="font-semibold text-[var(--color-text-primary)] mb-[var(--space-3)]">Detalhe do Período</h3>
+            <dl className="space-y-[var(--space-3)] text-sm">
               <div className="flex justify-between">
-                <dt className="text-slate-600 dark:text-gray-400">Rendimento total</dt>
-                <dd className="font-medium text-green-700 dark:text-green-400 truncate">
+                <dt className="text-[var(--color-text-secondary)]">Rendimento total</dt>
+                <dd className="font-medium text-[var(--color-positive)] truncate">
                   {formatCurrency(resumo.total_rendimento)}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-600 dark:text-gray-400">Despesas totais</dt>
-                <dd className="font-medium text-red-700 dark:text-red-400 truncate">
+                <dt className="text-[var(--color-text-secondary)]">Despesas totais</dt>
+                <dd className="font-medium text-[var(--color-negative)] truncate">
                   {formatCurrency(resumo.total_despesas)}
                 </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-600 dark:text-gray-400">Poupança</dt>
-                <dd className={`font-medium ${resumo.poupanca >= 0 ? "text-blue-700 dark:text-blue-400" : "text-red-700 dark:text-red-400"} truncate`}>
+                <dt className="text-[var(--color-text-secondary)]">Poupança</dt>
+                <dd className={`font-medium ${resumo.poupanca >= 0 ? "text-[var(--color-accent)]" : "text-[var(--color-negative)]"} truncate`}>
                   {formatCurrency(resumo.poupanca)}
                 </dd>
               </div>
-              <div className="flex justify-between border-t border-slate-200 dark:border-gray-700 pt-3">
-                <dt className="text-slate-600 dark:text-gray-400">Taxa de poupança</dt>
-                <dd className={`font-bold ${resumo.taxa_poupanca >= 20 ? "text-green-700 dark:text-green-400" : resumo.taxa_poupanca >= 10 ? "text-yellow-700 dark:text-yellow-400" : "text-red-700 dark:text-red-400"}`}>
+              <div className="flex justify-between border-t border-[var(--border-hairline)] pt-3">
+                <dt className="text-[var(--color-text-secondary)]">Taxa de poupança</dt>
+                <dd className={`font-bold ${resumo.taxa_poupanca >= 20 ? "text-[var(--color-positive)]" : resumo.taxa_poupanca >= 10 ? "text-[var(--color-warning)]" : "text-[var(--color-negative)]"}`}>
                   {resumo.taxa_poupanca.toFixed(1)}%
                 </dd>
               </div>

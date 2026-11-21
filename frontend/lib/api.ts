@@ -190,18 +190,22 @@ async function apiFetch(path: string, options: RequestInit = {}): Promise<Respon
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  console.log('[API request] ', init?.method || 'GET', path);
   const response = await apiFetch(`/api${path}`, init);
+  console.log('[API response] ', init?.method || 'GET', path, 'status:', response.status);
   if (!response.ok) {
     // O backend devolve mensagens em português no campo "detail"
     let mensagem = "Ocorreu um erro inesperado. Tenta novamente.";
     try {
       const body = await response.json();
+      console.log('[API error body]', body);
       if (typeof body.detail === "string") mensagem = body.detail;
     } catch {
       // Resposta sem JSON: fica com a mensagem genérica
     }
     throw new Error(mensagem);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
@@ -312,6 +316,7 @@ export function editarDespesa(id: string, dados: ExpenseUpdateData): Promise<Exp
 }
 
 export function apagarDespesa(id: string): Promise<void> {
+  console.log('[API] apagarDespesa called for:', id);
   return request<void>(`/expenses/${id}`, { method: "DELETE" });
 }
 

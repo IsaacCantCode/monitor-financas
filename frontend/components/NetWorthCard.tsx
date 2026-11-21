@@ -12,19 +12,19 @@ export default function NetWorthCard({ data }: NetWorthCardProps) {
   const debtRatio = data.total_ativos > 0 ? (data.total_passivos / data.total_ativos) * 100 : 0;
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 overflow-hidden min-w-0">
+    <div className="bg-[var(--color-surface)] rounded-[var(--radius-lg)] border border-[var(--border-hairline)] p-[var(--space-card-padding)] sm:p-[var(--space-card-padding-lg)] overflow-hidden min-w-0">
       <div className="flex items-start justify-between mb-4 sm:mb-6">
         <div className="min-w-0">
-          <h3 className="text-lg sm:text-xl font-semibold text-slate-900 truncate">
+          <h3 className="text-lg sm:text-xl font-semibold text-[var(--color-text-primary)] truncate">
             Património Líquido
           </h3>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 truncate">
+          <p className="text-xs sm:text-sm text-[var(--color-text-tertiary)] mt-1 truncate">
             Ativos − Passivos
           </p>
         </div>
-        <div className={`p-2 sm:p-3 rounded-xl flex-shrink-0 ${isPositive ? "bg-green-50" : "bg-red-50"}`}>
+        <div className={`p-2 sm:p-3 rounded-[var(--radius-lg)] flex-shrink-0 ${isPositive ? "bg-[var(--color-positive-muted)]" : "bg-[var(--color-negative-muted)]"}`}>
           <svg
-            className={`w-5 h-5 sm:w-6 sm:h-6 ${isPositive ? "text-green-600" : "text-red-600"}`}
+            className={`w-5 h-5 sm:w-6 sm:h-6 ${isPositive ? "text-[var(--color-positive)]" : "text-[var(--color-negative)]"}`}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -44,14 +44,12 @@ export default function NetWorthCard({ data }: NetWorthCardProps) {
 
       <div className="space-y-3 sm:space-y-4">
         {/* Main value */}
-        <div className={`p-3 sm:p-4 rounded-lg ${isPositive ? "bg-green-50" : "bg-red-50"} min-w-0`}>
-          <p className="text-xs sm:text-sm font-medium text-slate-600 uppercase tracking-wide truncate">
+        <div className={`p-3 sm:p-4 rounded-[var(--radius-md)] min-w-0 ${isPositive ? "bg-[var(--color-positive-muted)]" : "bg-[var(--color-negative-muted)]"}`}>
+          <p className="text-xs sm:text-sm font-medium text-[var(--color-text-tertiary)] uppercase tracking-wide truncate">
             Património
           </p>
           <p
-            className={`text-2xl sm:text-3xl md:text-4xl font-bold tabular-nums truncate mt-1 ${
-              isPositive ? "text-green-700" : "text-red-700"
-            }`}
+            className={`text-2xl sm:text-3xl md:text-4xl font-bold tabular-nums truncate mt-1 ${isPositive ? "text-[var(--color-positive)]" : "text-[var(--color-negative)]"}`}
             title={formatCurrency(data.patrimonio_liquido)}
           >
             {formatCurrencyCompact(data.patrimonio_liquido)}
@@ -59,24 +57,24 @@ export default function NetWorthCard({ data }: NetWorthCardProps) {
         </div>
 
         {/* Assets / Liabilities grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
-          <div className="p-3 sm:p-4 rounded-lg bg-blue-50 min-w-0">
-            <p className="text-xs font-medium text-slate-600 uppercase tracking-wide truncate">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-[var(--space-2)] sm:gap-[var(--space-3)]">
+          <div className="p-3 sm:p-4 rounded-[var(--radius-md)] bg-[var(--color-accent-muted)] min-w-0">
+            <p className="text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wide truncate">
               Total Ativos
             </p>
             <p
-              className="text-sm sm:text-base font-medium tabular-nums truncate mt-1 text-blue-700"
+              className="text-sm sm:text-base font-medium tabular-nums truncate mt-1 text-[var(--color-accent)]"
               title={formatCurrency(data.total_ativos)}
             >
               {formatCurrencyCompact(data.total_ativos)}
             </p>
           </div>
-          <div className="p-3 sm:p-4 rounded-lg bg-red-50 min-w-0">
-            <p className="text-xs font-medium text-slate-600 uppercase tracking-wide truncate">
+          <div className="p-3 sm:p-4 rounded-[var(--radius-md)] bg-[var(--color-accent-muted)] min-w-0">
+            <p className="text-xs font-medium text-[var(--color-text-tertiary)] uppercase tracking-wide truncate">
               Total Passivos
             </p>
             <p
-              className="text-sm sm:text-base font-medium tabular-nums truncate mt-1 text-red-700"
+              className="text-sm sm:text-base font-medium tabular-nums truncate mt-1 text-[var(--color-accent)]"
               title={formatCurrency(data.total_passivos)}
             >
               {formatCurrencyCompact(data.total_passivos)}
@@ -86,24 +84,22 @@ export default function NetWorthCard({ data }: NetWorthCardProps) {
 
         {/* Debt ratio */}
         {data.total_ativos > 0 && (
-          <div className="pt-3 border-t border-slate-200">
+          <div className="pt-3 border-t border-[var(--border-hairline)]">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs sm:text-sm font-medium text-slate-600 truncate">
+              <span className="text-xs sm:text-sm font-medium text-[var(--color-text-tertiary)] truncate">
                 Rácio Dívida / Ativos
               </span>
-              <span className={`text-xs sm:text-sm font-bold ${debtRatio < 50 ? "text-green-600" : "text-red-600"}`}>
+              <span className={`text-xs sm:text-sm font-bold ${debtRatio < 50 ? "text-[var(--color-positive)]" : "text-[var(--color-negative)]"}`}>
                 {debtRatio.toFixed(1)}%
               </span>
             </div>
-            <div className="h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div className="h-2 bg-[var(--border-hairline)] rounded-full overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  debtRatio < 50 ? "bg-green-500" : "bg-red-500"
-                }`}
+                className={`h-full rounded-full transition-all duration-300 ${debtRatio < 50 ? "bg-[var(--color-positive)]" : "bg-[var(--color-negative)]"}`}
                 style={{ width: `${Math.min(debtRatio, 100)}%` }}
               />
             </div>
-            <p className="text-xs text-slate-500 mt-1 truncate">
+            <p className="text-xs text-[var(--color-text-tertiary)] mt-1 truncate">
               {debtRatio < 50 ? "Situação saudável (< 50%)" : "Rácio elevado — atenção às dívidas"}
             </p>
           </div>

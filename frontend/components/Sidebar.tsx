@@ -62,7 +62,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
     <>
       {/* Overlay - always rendered, opacity controlled */}
       <div
-        className={`fixed inset-0 z-40 bg-black/40 md:hidden transition-opacity duration-200 ${
+        className={`fixed inset-0 z-[var(--z-overlay)] bg-black/40 md:hidden transition-opacity duration-[var(--duration-normal)] ease-[var(--ease-out)] ${
           open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
         }`}
         onClick={onClose}
@@ -72,19 +72,19 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
       {/* Drawer - always rendered, transform controlled */}
       <aside
         className={`
-          fixed top-0 left-0 z-50 h-full w-64 bg-white dark:bg-gray-800 shadow-xl
-          transform transition-transform duration-200 ease-out md:hidden
+          fixed top-0 left-0 z-[var(--z-drawer)] h-full w-64 bg-[var(--color-surface)] shadow-[var(--shadow-xl)]
+          transform transition-transform duration-[var(--duration-normal)] ease-[var(--ease-out)] md:hidden
           ${open ? "translate-x-0" : "-translate-x-full"}
         `}
         aria-label="Menu de navegação"
         role="dialog"
         aria-modal={open}
       >
-        <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-gray-700">
-          <span className="font-semibold text-slate-900 dark:text-white">Menu</span>
+        <div className="flex items-center justify-between p-4 border-b border-[var(--border-hairline)]">
+          <span className="font-semibold text-[var(--color-text-primary)]">Menu</span>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 text-slate-500 dark:text-gray-400 transition-colors"
+            className="p-3 rounded-[var(--radius-md)] hover:bg-[var(--border-hover)] text-[var(--color-text-tertiary)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
             aria-label="Fechar menu"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -97,10 +97,10 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
             <Link
               key={item.href}
               href={item.href}
-              className={`px-3 py-3 rounded-lg font-medium transition-colors ${
+              className={`px-3 py-3 rounded-[var(--radius-md)] font-medium transition-colors ${
                 pathname === item.href
-                  ? "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
-                  : "text-slate-700 hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                  ? "bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
+                  : "text-[var(--color-text-secondary)] hover:bg-[var(--border-hover)]"
               }`}
               onClick={onClose}
             >
@@ -109,10 +109,10 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           ))}
         </nav>
         {user && (
-          <div className="border-t border-slate-200 dark:border-gray-700 p-4 mt-auto">
+          <div className="border-t border-[var(--border-hairline)] p-4 mt-auto">
             <div className="mb-3">
-              <p className="text-xs text-slate-500 dark:text-gray-400">Iniciado como</p>
-              <p className="text-sm text-slate-900 dark:text-white truncate" title={user.email}>
+              <p className="text-xs text-[var(--color-text-tertiary)]">Iniciado como</p>
+              <p className="text-sm text-[var(--color-text-primary)] truncate" title={user.email}>
                 {user.email}
               </p>
             </div>
@@ -123,7 +123,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
                 onClose();
                 window.location.href = "/login";
               }}
-              className="w-full px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+              className="w-full px-3 py-2 rounded-[var(--radius-md)] text-sm font-medium text-[var(--color-text-secondary)] hover:bg-[var(--border-hover)] transition-colors"
             >
               Sair
             </button>

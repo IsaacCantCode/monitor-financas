@@ -2,11 +2,14 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { Toaster } from "sonner";
+import dynamic from "next/dynamic";
 import { useState, useEffect, Suspense, useRef } from "react";
-import ChatAssistant from "@/components/ChatAssistant";
 import Header from "@/components/Header";
 import Sidebar from "@/components/Sidebar";
 import { ReactNode } from "react";
+
+// Dynamic import for ChatAssistant (lazy-loaded, no SSR)
+const ChatAssistant = dynamic(() => import("@/components/ChatAssistant"), { ssr: false });
 
 const PUBLIC_PATHS = ["/login", "/register"];
 
@@ -23,31 +26,21 @@ function ProvidersInner({ children }: { children: ReactNode }) {
 
   // Close sidebar on navigation (route change) - only when pathname actually changes
   useEffect(() => {
-    console.log('[SIDEBAR] route change effect', { pathname, prevPath: prevPathRef.current, sidebarOpen });
     if (prevPathRef.current !== pathname) {
-      console.log('[SIDEBAR] pathname changed, closing drawer');
       setSidebarOpen(false);
       prevPathRef.current = pathname;
     }
-  }, [pathname, sidebarOpen]);
+  }, [pathname]);
 
-  const handleOpen = () => {
-    console.log('[SIDEBAR] OPEN');
-    setSidebarOpen(true);
-  };
-
-  const handleClose = () => {
-    console.log('[SIDEBAR] CLOSE');
-    setSidebarOpen(false);
-  };
-
-  console.log('[SIDEBAR] Providers render', { sidebarOpen, pathname });
+  const handleOpen = () => setSidebarOpen(true);
+  const handleClose = () => setSidebarOpen(false);
+  const handleToggle = () => setSidebarOpen((prev) => !prev);
 
   return (
     <>
-      {!isPublic && <Header onMenuClick={handleOpen} />}
+      {!isPublic && <Header onMenuClick={handleToggle} sidebarOpen={sidebarOpen} />}
       {!isPublic && <Sidebar open={sidebarOpen} onClose={handleClose} />}
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 pb-24">{children}</main>
+      <main id="main-content" className="mx-auto max-w-5xl space-y-6 px-4 py-6 pb-24">{children}</main>
       {!isPublic && <ChatAssistant />}
       {!isPublic && <Toaster richColors position="top-right" />}
     </>
@@ -56,7 +49,7 @@ function ProvidersInner({ children }: { children: ReactNode }) {
 
 export default function Providers({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-50" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[var(--color-base)]" />}>
       <ProvidersInner children={children} />
     </Suspense>
   );

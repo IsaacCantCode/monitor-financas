@@ -8,9 +8,10 @@ import { clearUser, getUser } from "@/lib/auth";
 
 interface HeaderProps {
   onMenuClick: () => void;
+  sidebarOpen: boolean;
 }
 
-export default function Header({ onMenuClick }: HeaderProps) {
+export default function Header({ onMenuClick, sidebarOpen }: HeaderProps) {
   const pathname = usePathname();
   const [user, setUser] = useState<ReturnType<typeof getUser>>(null);
   const [mounted, setMounted] = useState(false);
@@ -37,12 +38,12 @@ export default function Header({ onMenuClick }: HeaderProps) {
   return (
     <>
       {/* Header - z-50 to stay above overlay (z-40) */}
-      <header className="sticky top-0 z-50 bg-white border-b border-slate-200 dark:bg-gray-800 dark:border-gray-700">
+      <header className="sticky top-0 z-[var(--z-header)] bg-[var(--color-surface)] border-b border-[var(--border-hairline)]">
         <div className="flex items-center justify-between px-4 h-14 mx-auto max-w-5xl">
           {/* Logo / Title */}
           <Link
             href="/"
-            className="font-semibold text-slate-900 dark:text-white truncate hover:underline"
+            className="font-semibold text-[var(--color-text-primary)] truncate hover:underline"
             aria-label="Monitor de Finanças - Início"
           >
             Monitor de Finanças
@@ -54,10 +55,10 @@ export default function Header({ onMenuClick }: HeaderProps) {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                className={`px-3 py-2 rounded-[var(--radius-md)] text-sm font-medium transition-colors ${
                   pathname === link.href
-                    ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
-                    : "text-slate-700 hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                    ? "bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
+                    : "text-[var(--color-text-secondary)] hover:bg-[var(--border-hover)]"
                 }`}
               >
                 {link.label}
@@ -65,12 +66,12 @@ export default function Header({ onMenuClick }: HeaderProps) {
             ))}
             {mounted && user && (
               <div className="flex items-center gap-3 ml-2">
-                <span className="text-sm text-slate-600 dark:text-gray-400 truncate max-w-[150px]" title={user.email}>
+                <span className="text-sm text-[var(--color-text-tertiary)] truncate max-w-[150px]" title={user.email}>
                   {user.email}
                 </span>
                 <button
                   onClick={handleLogout}
-                  className="px-3 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors"
+                  className="px-3 py-2 rounded-[var(--radius-md)] text-sm font-medium text-[var(--color-text-secondary)] hover:bg-[var(--border-hover)] transition-colors"
                 >
                   Sair
                 </button>
@@ -84,9 +85,9 @@ export default function Header({ onMenuClick }: HeaderProps) {
               e.stopPropagation();
               onMenuClick();
             }}
-            className="md:hidden p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-gray-700 text-slate-700 dark:text-gray-300 transition-colors"
-            aria-label="Abrir menu"
-            aria-expanded={false}
+            className="md:hidden p-3 rounded-[var(--radius-md)] hover:bg-[var(--border-hover)] text-[var(--color-text-secondary)] transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center"
+            aria-label={sidebarOpen ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={sidebarOpen}
             aria-controls="mobile-sidebar"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

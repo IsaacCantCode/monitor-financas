@@ -51,23 +51,23 @@ export default function ExpenseFilters({ filtros, onChange }: ExpenseFiltersProp
   };
 
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-4 space-y-4">
+    <div className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] border border-[var(--border-hairline)] p-[var(--space-card-padding)] space-y-[var(--space-section-gap)]">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Filtros</h2>
+        <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">Filtros</h2>
         {hasActiveFilters && (
           <button
             onClick={handleClear}
-            className="text-sm text-blue-600 hover:text-blue-500 font-medium"
+            className="text-sm text-[var(--color-accent)] hover:text-[var(--color-accent-hover)] font-medium"
           >
             Limpar filtros
           </button>
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[var(--space-section-gap)]">
         {/* Pesquisa por merchant */}
         <div className="lg:col-span-2">
-          <label htmlFor="search" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label htmlFor="search" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
             Pesquisar por merchant
           </label>
           <input
@@ -76,20 +76,20 @@ export default function ExpenseFilters({ filtros, onChange }: ExpenseFiltersProp
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
             placeholder="Ex: starbucks, uber, supermercado..."
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full max-w-[320px] px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] placeholder-[var(--color-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
           />
         </div>
 
         {/* Categoria */}
         <div>
-          <label htmlFor="categoria" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label htmlFor="categoria" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
             Categoria
           </label>
           <select
             id="categoria"
             value={filtros.categoria || ""}
             onChange={(e) => onChange({ categoria: e.target.value, periodo: filtros.periodo || "mensal", search: localSearch })}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full max-w-[200px] px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
           >
             <option value="">Todas</option>
             {CATEGORIES.map((cat) => (
@@ -100,14 +100,14 @@ export default function ExpenseFilters({ filtros, onChange }: ExpenseFiltersProp
 
         {/* Período */}
         <div>
-          <label htmlFor="periodo" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label htmlFor="periodo" className="block text-sm font-medium text-[var(--color-text-secondary)] mb-1">
             Período
           </label>
           <select
             id="periodo"
             value={filtros.periodo || "mensal"}
             onChange={(e) => onChange({ categoria: filtros.categoria || "", periodo: e.target.value as Periodo, search: localSearch })}
-            className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className="w-full max-w-[200px] px-3 py-2 border border-[var(--border-input)] rounded-[var(--radius-md)] bg-[var(--color-base)] text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--border-focus)] focus:border-transparent"
           >
             {PERIODS.map((p) => (
               <option key={p.value} value={p.value}>{p.label}</option>

@@ -47,42 +47,45 @@ export default function DeleteExpenseDialog({ expense, onClose, onConfirm }: Del
   if (!expense) return null;
 
   const handleConfirm = async () => {
+    console.log('[DeleteExpenseDialog] handleConfirm called for expense:', expense.id);
     setError("");
     setLoading(true);
     try {
       await onConfirm(expense.id);
+      console.log('[DeleteExpenseDialog] onConfirm succeeded');
     } catch (err) {
+      console.error('[DeleteExpenseDialog] onConfirm error:', err);
       setError(err instanceof Error ? err.message : "Erro ao apagar");
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title">
-      <div ref={dialogRef} className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-md w-full" onClick={(e) => e.stopPropagation()}>
-        <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-          <h2 id="delete-dialog-title" className="text-lg font-semibold text-gray-900 dark:text-white">Apagar despesa</h2>
+    <div className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center p-4 bg-black/50" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="delete-dialog-title">
+      <div ref={dialogRef} className="bg-[var(--color-elevated)] rounded-[var(--radius-xl)] shadow-[var(--shadow-xl)] max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+        <div className="p-4 border-b border-[var(--border-hairline)]">
+          <h2 id="delete-dialog-title" className="text-lg font-semibold text-[var(--color-text-primary)]">Apagar despesa</h2>
         </div>
 
         <div className="p-4 space-y-4">
           {error && (
-            <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-300 text-sm" role="alert">
+            <div className="p-3 bg-[var(--color-negative-muted)] border border-[var(--color-negative)] rounded-[var(--radius-md)] text-[var(--color-negative)] text-sm" role="alert">
               {error}
             </div>
           )}
 
-          <p className="text-gray-700 dark:text-gray-300">
+          <p className="text-[var(--color-text-secondary)]">
             Tem a certeza que quer apagar esta despesa?
           </p>
 
-          <div className="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3">
-            <p className="font-medium text-gray-900 dark:text-white">{expense.merchant}</p>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              {expense.expense_date} • {expense.category} • <span className="font-mono font-semibold">{expense.amount.toFixed(2)}€</span>
+          <div className="bg-[var(--border-hairline)] rounded-[var(--radius-md)] p-3">
+            <p className="font-medium text-[var(--color-text-primary)]">{expense.merchant}</p>
+            <p className="text-sm text-[var(--color-text-tertiary)]">
+              {expense.expense_date} • {expense.category} • <span className="font-mono font-semibold">{Number(expense.amount).toFixed(2)}€</span>
             </p>
           </div>
 
-          <p className="text-sm text-red-600 dark:text-red-400">
+          <p className="text-sm text-[var(--color-negative)]">
             Esta ação não pode ser desfeita.
           </p>
 
@@ -90,7 +93,7 @@ export default function DeleteExpenseDialog({ expense, onClose, onConfirm }: Del
             <button
               onClick={onClose}
               disabled={loading}
-              className="flex-1 px-4 py-2 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
+              className="flex-1 px-4 py-2 rounded-[var(--radius-md)] text-sm font-medium text-[var(--color-text-secondary)] hover:bg-[var(--border-hover)] transition-colors disabled:opacity-50"
               aria-label="Cancelar"
             >
               Cancelar
@@ -98,7 +101,7 @@ export default function DeleteExpenseDialog({ expense, onClose, onConfirm }: Del
             <button
               onClick={handleConfirm}
               disabled={loading}
-              className="flex-1 px-4 py-2 rounded-lg text-sm font-medium text-white bg-red-600 hover:bg-red-700 disabled:bg-red-400 transition-colors"
+              className="flex-1 px-4 py-2 rounded-[var(--radius-md)] text-sm font-medium text-[var(--color-base)] bg-[var(--color-negative)] hover:bg-[var(--color-negative-hover)] disabled:bg-[var(--color-negative-muted)] transition-colors"
             >
               {loading ? "A apagar..." : "Apagar"}
             </button>

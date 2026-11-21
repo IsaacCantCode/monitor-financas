@@ -27,9 +27,9 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
 
   if (!data || data.length === 0) {
     return (
-      <div className="bg-white rounded-xl p-8 text-center">
-        <p className="text-slate-500">Sem dados para o gráfico</p>
-        <p className="text-sm text-slate-400 mt-1">Adicione rendimentos e despesas para ver a evolução</p>
+      <div className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] p-8 text-center">
+        <p className="text-[var(--color-text-tertiary)]">Sem dados para o gráfico</p>
+        <p className="text-sm text-[var(--color-text-tertiary)] mt-1">Adicione rendimentos e despesas para ver a evolução</p>
       </div>
     );
   }
@@ -43,8 +43,8 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
   const hasFixedExpenses = data.some(d => (d.despesas_fixas ?? 0) > 0);
 
   return (
-    <div className="bg-white rounded-xl p-6">
-      <h3 className="text-lg font-semibold text-slate-900 mb-4">Evolução Mensal</h3>
+    <div className="bg-[var(--color-surface)] rounded-[var(--radius-xl)] p-6 shadow-[var(--shadow-sm)] border border-[var(--border-hairline)]">
+      <h3 className="text-lg font-semibold text-[var(--color-text-primary)] mb-4">Evolução Mensal</h3>
       <div className="h-72">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
@@ -52,15 +52,15 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
             margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
             layout={stacked ? "vertical" : "horizontal"}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border-hairline)" vertical={false} />
             <XAxis
               dataKey="mes"
-              tick={{ fontSize: 12, fill: "#64748b" }}
-              axisLine={{ stroke: "#e2e8f0" }}
+              tick={{ fontSize: 12, fill: "var(--color-text-tertiary)" }}
+              axisLine={{ stroke: "var(--border-hairline)" }}
               tickLine={false}
             />
             <YAxis
-              tick={{ fontSize: 12, fill: "#64748b" }}
+              tick={{ fontSize: 12, fill: "var(--color-text-tertiary)" }}
               axisLine={false}
               tickLine={false}
               tickFormatter={formatCurrency}
@@ -71,10 +71,10 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
               formatter={(value: any) => [value !== undefined ? formatCurrency(value) : "", ""]}
               labelFormatter={(label: React.ReactNode) => String(label)}
               contentStyle={{
-                backgroundColor: "#fff",
-                border: "1px solid #e2e8f0",
-                borderRadius: "8px",
-                boxShadow: "0 4px 6px -1px rgb(0 0 0 / 0.1)",
+                backgroundColor: "var(--color-elevated)",
+                border: "1px solid var(--border-hairline)",
+                borderRadius: "var(--radius-md)",
+                boxShadow: "var(--shadow-lg)",
               }}
             />
             <Legend
@@ -88,7 +88,7 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
             <Bar
               dataKey="rendimento"
               name="Rendimento"
-              fill="#22c55e"
+              fill="var(--color-positive)"
               radius={[4, 4, 0, 0]}
               maxBarSize={40}
               stackId={stacked ? "a" : undefined}
@@ -98,7 +98,7 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
                 <Bar
                   dataKey="despesas_fixas"
                   name="Despesas Fixas"
-                  fill="#ef4444"
+                  fill="var(--color-negative)"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
                   stackId="b"
@@ -106,7 +106,7 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
                 <Bar
                   dataKey="despesas_variaveis"
                   name="Despesas Variáveis"
-                  fill="#f97316"
+                  fill="var(--color-warning)"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={40}
                   stackId="b"
@@ -116,7 +116,7 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
               <Bar
                 dataKey="despesas"
                 name="Despesas"
-                fill="#ef4444"
+                fill="var(--color-negative)"
                 radius={[4, 4, 0, 0]}
                 maxBarSize={40}
                 stackId={stacked ? "b" : undefined}
@@ -125,7 +125,7 @@ export default function IncomeExpenseChart({ data, stacked = false }: IncomeExpe
             <Bar
               dataKey="poupanca"
               name="Poupança"
-              fill="#3b82f6"
+              fill="var(--color-accent)"
               radius={[4, 4, 0, 0]}
               maxBarSize={40}
               stackId={stacked ? "c" : undefined}
