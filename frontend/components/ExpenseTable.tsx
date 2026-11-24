@@ -105,7 +105,7 @@ export default function ExpenseTable({ expenses, loading, onEdit, onDelete, cont
   return (
     <>
       {/* Desktop Table */}
-      <div className="liquid-card hidden md:block overflow-x-auto">
+      <div className="liquid-card hidden md:block w-full overflow-x-auto">
         <div className="p-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <h2 className="text-lg font-medium text-white">Despesas</h2>
           <GlassButton onClick={handleExportCSV} disabled={exportLoading} className="liquid-control">
@@ -116,7 +116,7 @@ export default function ExpenseTable({ expenses, loading, onEdit, onDelete, cont
           </GlassButton>
         </div>
         <div className="p-4">
-          <table className="w-full" role="table">
+          <table className="w-full min-w-[800px]" role="table">
           <caption className="sr-only">Lista de despesas com data, merchant, categoria, conta, valor e ações</caption>
           <colgroup>
             <col style={{ width: '90px' }} />
@@ -140,7 +140,7 @@ export default function ExpenseTable({ expenses, loading, onEdit, onDelete, cont
             {expenses.map((expense) => {
               const catColors = CATEGORY_COLORS[expense.category] || CATEGORY_COLORS.Outros;
               return (
-                <tr key={expense.id} className="hover:bg-white/5 transition-colors">
+                <tr key={expense.id} className="hover:bg-white/5">
                   <td className="px-4 py-3 text-sm text-[var(--color-text-primary)] whitespace-nowrap">
                     {format(new Date(expense.expense_date), "dd/MM/yyyy", { locale: ptBR })}
                   </td>

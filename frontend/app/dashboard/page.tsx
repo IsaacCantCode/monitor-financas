@@ -124,12 +124,11 @@ export default function DashboardPage() {
     }
   }, [carregarDashboard, carregarDespesas]);
 
-  // Wrapper para o EditExpenseModal que espera (id, dados)
-  const handleEditWrapper = useCallback(async (id: string, dados: { merchant: string; amount: number; expense_date: string; category: string; account_id: string | null; notes: string | null }) => {
-    const expense = expenses.find(e => e.id === id);
-    if (!expense) throw new Error("Despesa não encontrada");
-    await handleEdit(expense, dados);
-  }, [expenses, handleEdit]);
+  // Wrapper para o EditExpenseModal - passa a expense diretamente (evita dependência de `expenses`)
+  const handleEditWrapper = useCallback(async (_id: string, dados: { merchant: string; amount: number; expense_date: string; category: string; account_id: string | null; notes: string | null }) => {
+    if (!expenseToEdit) throw new Error("Despesa não encontrada");
+    await handleEdit(expenseToEdit, dados);
+  }, [expenseToEdit, handleEdit]);
 
   const handleDelete = useCallback(async (id: string) => {
     try {
