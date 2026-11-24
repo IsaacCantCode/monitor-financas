@@ -105,7 +105,7 @@ export default function ExpenseTable({ expenses, loading, onEdit, onDelete, cont
   return (
     <>
       {/* Desktop Table */}
-      <div className="liquid-card hidden md:block w-full overflow-x-auto">
+      <div className="liquid-card hidden md:block w-full overflow-x-auto" style={{ contain: 'paint' }}>
         <div className="p-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
           <h2 className="text-lg font-medium text-white">Despesas</h2>
           <GlassButton onClick={handleExportCSV} disabled={exportLoading} className="liquid-control">

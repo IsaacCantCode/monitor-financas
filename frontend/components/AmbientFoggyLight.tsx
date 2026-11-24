@@ -5,39 +5,34 @@ import { useEffect, useRef, useState } from "react";
 export default function AmbientFoggyLight() {
   const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
   const rafRef = useRef<number | null>(null);
-  const cardsRef = useRef<HTMLElement[]>([]);
+  const throttleRef = useRef<number>(0);
 
   useEffect(() => {
     const handleMouseMove = (e: MouseEvent) => {
+      const now = performance.now();
+      // Throttle to ~30fps (33ms) to avoid excessive updates
+      if (now - throttleRef.current < 33) return;
+      throttleRef.current = now;
+
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       rafRef.current = requestAnimationFrame(() => {
         setMousePos({ x: e.clientX, y: e.clientY });
       });
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
     return () => {
       window.removeEventListener("mousemove", handleMouseMove);
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
+  // Set CSS custom properties on documentElement (single element) instead of all .glass-card elements
   useEffect(() => {
-    const cards = document.querySelectorAll(".glass-card");
-    cardsRef.current = Array.from(cards) as HTMLElement[];
-
     if (!mousePos) return;
-
-    cardsRef.current.forEach((card) => {
-      const rect = card.getBoundingClientRect();
-      const cardX = mousePos.x - rect.left;
-      const cardY = mousePos.y - rect.top;
-
-      if (cardX >= 0 && cardX <= rect.width && cardY >= 0 && cardY <= rect.height) {
-        card.style.setProperty("--mouse-x", `${cardX}px`);
-        card.style.setProperty("--mouse-y", `${cardY}px`);
-      }
-    });
+    const root = document.documentElement;
+    root.style.setProperty("--mouse-x", `${mousePos.x}px`);
+    root.style.setProperty("--mouse-y", `${mousePos.y}px`);
   }, [mousePos]);
 
   return (
@@ -46,7 +41,7 @@ export default function AmbientFoggyLight() {
       aria-hidden="true"
     >
       <div
-        className="absolute w-[650px] h-[650px] rounded-full blur-[120px] opacity-30 transition-opacity duration-700"
+        className="absolute w-[650px] h-[650px] rounded-full blur-[120px] opacity-30 transition-opacity duration-700 pointer-events-none"
         style={{
           left: mousePos ? `${mousePos.x - 325}px` : "50%",
           top: mousePos ? `${mousePos.y - 325}px` : "50%",
@@ -54,7 +49,7 @@ export default function AmbientFoggyLight() {
         }}
       />
       <div
-        className="absolute w-[650px] h-[650px] rounded-full blur-[120px] opacity-20 transition-opacity duration-700"
+        className="absolute w-[650px] h-[650px] rounded-full blur-[120px] opacity-20 transition-opacity duration-700 pointer-events-none"
         style={{
           left: mousePos ? `${mousePos.x - 325}px` : "50%",
           top: mousePos ? `${mousePos.y - 325}px` : "50%",

@@ -308,6 +308,8 @@ body {
     inset 0 1.5px 1px rgba(255, 255, 255, 0.3),
     0 20px 40px -15px rgba(0, 0, 0, 0.6);
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease;
+  /* Isolate paint to prevent flickering when scrolling past other glass-cards */
+  contain: paint;
 
   &::before {
     content: "";
@@ -316,6 +318,7 @@ body {
     pointer-events: none;
     opacity: 0;
     transition: opacity 0.35s ease;
+    /* Use viewport-relative mouse position (set on :root by AmbientFoggyLight) */
     background: radial-gradient(
       420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
       rgba(255, 255, 255, 0.13),
