@@ -170,6 +170,15 @@ export default function DashboardPage() {
     });
   }, [expenses]);
 
+  // Handlers must be before early returns to maintain hook order
+  const handleFilterChange = useCallback((novosFiltros: { categoria: string; periodo: Periodo; search: string }) => {
+    setExpenseFilters((prev) => ({
+      ...prev,
+      ...novosFiltros,
+      offset: 0, // Reset pagination on filter change
+    }));
+  }, []);
+
   if (erro) return <p className="text-sm text-[var(--color-negative)]">{erro}</p>;
   if (!resumo) return <p className="text-sm text-[var(--color-text-tertiary)]">A carregar...</p>;
 
@@ -204,14 +213,6 @@ export default function DashboardPage() {
       despesas_variaveis: hasFixedExpenses ? resumo.despesas_variaveis : undefined,
     },
   ];
-
-  const handleFilterChange = (novosFiltros: { categoria: string; periodo: Periodo; search: string }) => {
-    setExpenseFilters((prev) => ({
-      ...prev,
-      ...novosFiltros,
-      offset: 0, // Reset pagination on filter change
-    }));
-  };
 
   return (
     <>

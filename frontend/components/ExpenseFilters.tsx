@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Periodo, ExpenseFilters as ExpenseFiltersType } from "@/lib/api";
 
 const CATEGORIES = ["Alimentação", "Transporte", "Saúde", "Lazer", "Casa", "Compras", "Outros"];
@@ -22,17 +22,27 @@ interface ExpenseFiltersProps {
 
 export default function ExpenseFilters({ filtros, onChange }: ExpenseFiltersProps) {
   const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const filtrosRef = useRef(filtros);
+  const onChangeRef = useRef(onChange);
   const [localSearch, setLocalSearch] = useState(filtros.search || "");
 
-  // Debounce search input
+  // Keep refs updated via useLayoutEffect to avoid render-phase assignment
+  useLayoutEffect(() => {
+    filtrosRef.current = filtros;
+  }, [filtros]);
+  useLayoutEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  // Debounce search input - only depends on localSearch
   useEffect(() => {
     if (searchTimeoutRef.current) {
       clearTimeout(searchTimeoutRef.current);
     }
     searchTimeoutRef.current = setTimeout(() => {
-      onChange({
-        categoria: filtros.categoria || "",
-        periodo: filtros.periodo || "mensal",
+      onChangeRef.current({
+        categoria: filtrosRef.current.categoria || "",
+        periodo: filtrosRef.current.periodo || "mensal",
         search: localSearch,
       });
     }, 300);
@@ -41,7 +51,7 @@ export default function ExpenseFilters({ filtros, onChange }: ExpenseFiltersProp
         clearTimeout(searchTimeoutRef.current);
       }
     };
-  }, [localSearch, filtros, onChange]);
+  }, [localSearch]);
 
   const hasActiveFilters = (filtros.categoria || "") !== "" || (filtros.periodo || "mensal") !== "mensal" || localSearch !== "";
 
