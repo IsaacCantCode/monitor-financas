@@ -7,6 +7,7 @@ import Suggestions from "@/components/Suggestions";
 import ExpenseFilters from "@/components/ExpenseFilters";
 import EditExpenseModal from "@/components/EditExpenseModal";
 import DeleteExpenseDialog from "@/components/DeleteExpenseDialog";
+import ComparisonCard from "@/components/ComparisonCard";
 import { formatCurrency } from "@/lib/format";
 
 // Dynamic imports for heavy Recharts components (lazy-loaded, no SSR)
@@ -25,6 +26,8 @@ import {
   editarDespesa,
   apagarDespesa,
   obterContas,
+  obterInsights,
+  obterComparacao,
   ResumoFinanceiro,
   AccountsSummary,
   Periodo,
@@ -33,6 +36,8 @@ import {
   Expense,
   ExpenseFilters as ExpenseFiltersType,
   Account,
+  InsightsResponse,
+  Comparacao,
 } from "@/lib/api";
 
 const PERIODOS: { value: Periodo; label: string }[] = [
@@ -60,6 +65,14 @@ export default function DashboardPage() {
   const [despesasFixasSummary, setDespesasFixasSummary] = useState<RecurringExpenseSummary | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<Periodo>("mensal");
+
+  // Insights state (FASE 10)
+  const [insights, setInsights] = useState<string[]>([]);
+  const [loadingInsights, setLoadingInsights] = useState(false);
+
+  // Comparison state (FASE 11)
+  const [comparacao, setComparacao] = useState<Comparacao | null>(null);
+  const [loadingComparacao, setLoadingComparacao] = useState(false);
 
   // Despesas state
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -150,6 +163,44 @@ export default function DashboardPage() {
   useEffect(() => {
     carregarDespesas();
   }, [carregarDespesas]);
+
+  // Fetch insights when period changes (FASE 10)
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingInsights(true);
+    obterInsights(periodo)
+      .then((data: InsightsResponse) => {
+        if (!cancelled) setInsights(data.insights);
+      })
+      .catch(() => {
+        if (!cancelled) setInsights(["Não foi possível gerar insights."]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingInsights(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [periodo]);
+
+  // Fetch comparison when period changes (FASE 11)
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingComparacao(true);
+    obterComparacao(periodo)
+      .then((data: Comparacao) => {
+        if (!cancelled) setComparacao(data);
+      })
+      .catch(() => {
+        if (!cancelled) setComparacao(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingComparacao(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [periodo]);
 
   // Stable sorted expenses - prevents render loop from unstable sort
   // Must be before conditional returns to maintain hook order
@@ -272,16 +323,19 @@ export default function DashboardPage() {
             )}
           </section>
 
-          <Suggestions sugestoes={resumo.sugestoes || []} />
+          <Suggestions sugestoes={insights} loading={loadingInsights} periodo={periodo} />
         </div>
 
-        {/* Sidebar: Património Líquido + Encargos Fixos */}
+        {/* Sidebar: Património Líquido + Encargos Fixos + Comparação */}
         <div className="space-y-[var(--space-section-gap-lg)]">
           <NetWorthCard data={contasSummary} />
 
           {despesasFixasSummary && despesasFixasSummary.count_ativas > 0 && (
             <FixedExpensesCard summary={despesasFixasSummary} />
           )}
+
+          {/* Comparação de Períodos (FASE 11) */}
+          <ComparisonCard comparacao={comparacao} loading={loadingComparacao} />
 
           {/* Resumo rápido */}
           <div className="glass-card p-6">

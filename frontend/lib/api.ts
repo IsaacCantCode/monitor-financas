@@ -484,3 +484,42 @@ export function apagarDespesaFixa(id: string): Promise<void> {
 export function obterResumoDespesasFixas(): Promise<RecurringExpenseSummary> {
   return request<RecurringExpenseSummary>("/recurring/summary");
 }
+
+// --- FASE 10: Insights Dinâmicos ---
+export interface InsightsResponse {
+  periodo: string;
+  insights: string[];
+}
+
+export async function obterInsights(periodo: string): Promise<InsightsResponse> {
+  return request<InsightsResponse>(`/insights?periodo=${periodo}`);
+}
+
+// --- FASE 11: Comparação de Períodos ---
+export type PeriodoComparacao = {
+  inicio: string;
+  fim: string;
+  total: number;
+};
+
+export type VariacaoCategoria = {
+  atual: number;
+  anterior: number;
+  delta_abs: number;
+  delta_pct: number;
+};
+
+export type Comparacao = {
+  periodo: string;
+  periodo_atual: PeriodoComparacao;
+  periodo_anterior: PeriodoComparacao;
+  delta_total: number;
+  delta_total_pct: number;
+  por_categoria: Record<string, VariacaoCategoria>;
+};
+
+export async function obterComparacao(periodo: string): Promise<Comparacao> {
+  const res = await apiFetch(`/api/comparacao?periodo=${periodo}`);
+  if (!res.ok) throw new Error("Falha ao obter comparação");
+  return res.json();
+}
