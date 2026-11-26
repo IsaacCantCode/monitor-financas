@@ -272,3 +272,66 @@ class TokenWithUser(BaseModel):
 class PasswordUpdate(BaseModel):
     old_password: str = Field(min_length=1)
     new_password: str = Field(min_length=8)
+
+
+# =============================================================================
+# FASE 11 — COMPARAÇÃO DE PERÍODOS
+# =============================================================================
+
+class PeriodoComparacao(BaseModel):
+    inicio: str
+    fim: str
+    total: float
+
+
+class VariacaoCategoria(BaseModel):
+    atual: float
+    anterior: float
+    delta_abs: float
+    delta_pct: float
+
+
+class ComparacaoOut(BaseModel):
+    periodo: str
+    periodo_atual: PeriodoComparacao
+    periodo_anterior: PeriodoComparacao
+    delta_total: float
+    delta_total_pct: float
+    por_categoria: dict[str, VariacaoCategoria]
+
+
+# =============================================================================
+# FASE 12 — ORÇAMENTOS (US-19)
+# =============================================================================
+
+class BudgetBase(BaseModel):
+    category: Literal["Alimentação", "Transporte", "Saúde", "Lazer", "Casa", "Compras", "Outros"]
+    amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    period: Literal["mensal", "trimestral", "anual"] = "mensal"
+
+
+class BudgetCreate(BudgetBase):
+    pass
+
+
+class BudgetOut(BudgetBase):
+    id: UUID
+    created_at: datetime
+    updated_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class BudgetStatus(BaseModel):
+    budget_id: UUID
+    category: str
+    limit: Decimal
+    spent: Decimal
+    remaining: Decimal
+    pct_used: float
+    status: str  # 'ok', 'warning', 'exceeded'
+
+
+class BudgetStatusList(BaseModel):
+    budgets: list[BudgetStatus]
+    total_limit: Decimal
+    total_spent: Decimal

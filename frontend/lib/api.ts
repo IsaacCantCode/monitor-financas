@@ -523,3 +523,57 @@ export async function obterComparacao(periodo: string): Promise<Comparacao> {
   if (!res.ok) throw new Error("Falha ao obter comparação");
   return res.json();
 }
+
+// --- FASE 12 — ORÇAMENTOS (US-19) ---
+export type Budget = {
+  id: string;
+  category: string;
+  amount: number;
+  period: "mensal" | "trimestral" | "anual";
+  created_at: string;
+  updated_at: string;
+};
+
+export type BudgetStatus = {
+  budget_id: string;
+  category: string;
+  limit: number;
+  spent: number;
+  remaining: number;
+  pct_used: number;
+  status: "ok" | "warning" | "exceeded";
+};
+
+export type BudgetStatusList = {
+  budgets: BudgetStatus[];
+  total_limit: number;
+  total_spent: number;
+};
+
+export async function obterOrcamentos(): Promise<Budget[]> {
+  return request<Budget[]>("/budgets");
+}
+
+export async function criarOrcamento(data: { category: string; amount: number; period: "mensal" | "trimestral" | "anual" }): Promise<Budget> {
+  return request<Budget>("/budgets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function atualizarOrcamento(id: string, data: { category: string; amount: number; period: "mensal" | "trimestral" | "anual" }): Promise<Budget> {
+  return request<Budget>(`/budgets/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function apagarOrcamento(id: string): Promise<void> {
+  return request<void>(`/budgets/${id}`, { method: "DELETE" });
+}
+
+export async function obterStatusOrcamentos(periodo: "mensal" | "trimestral" | "anual" = "mensal"): Promise<BudgetStatusList> {
+  return request<BudgetStatusList>(`/budgets/status?periodo=${periodo}`);
+}

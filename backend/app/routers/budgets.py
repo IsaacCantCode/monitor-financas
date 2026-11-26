@@ -1,0 +1,220 @@
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.deps import get_current_user
+from app.schemas import (
+    BudgetCreate,
+    BudgetOut,
+    BudgetStatus,
+    BudgetStatusList,
+)
+
+router = APIRouter()
+
+# Períodos para cálculos de status
+PERIOD_MAP = {
+    "mensal": "1 month",
+    "trimestral": "3 months",
+    "anual": "1 year",
+}
+
+
+def _get_period_start(period: str) -> str:
+    """Retorna o início do período atual baseado no tipo."""
+    interval = PERIOD_MAP.get(period, "1 month")
+    return f"DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '{interval}' + INTERVAL '{interval}'"
+
+
+@router.post("", response_model=BudgetOut, status_code=status.HTTP_201_CREATED)
+def create_budget(
+    payload: BudgetCreate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Cria um novo orçamento para o user."""
+    try:
+        row = db.execute(
+            text("""
+                INSERT INTO budgets (user_id, category, amount, period)
+                VALUES (:user_id, :category, :amount, :period)
+                RETURNING id, category, amount, period, created_at, updated_at
+            """),
+            {
+                "user_id": str(current_user["id"]),
+                "category": payload.category,
+                "amount": str(payload.amount),
+                "period": payload.period,
+            },
+        ).mappings().one()
+        db.commit()
+        return dict(row)
+    except Exception as e:
+        db.rollback()
+        if "unique constraint" in str(e).lower() or "duplicate key" in str(e).lower():
+            raise HTTPException(400, "Já existe um orçamento para esta categoria e período")
+        raise HTTPException(400, "Erro ao criar orçamento")
+
+
+@router.get("", response_model=list[BudgetOut])
+def list_budgets(
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> list[dict[str, Any]]:
+    """Lista todos os orçamentos do user."""
+    rows = db.execute(
+        text("""
+            SELECT id, category, amount, period, created_at, updated_at
+            FROM budgets
+            WHERE user_id = :uid
+            ORDER BY category
+        """),
+        {"uid": current_user["id"]},
+    ).mappings().all()
+    return [dict(row) for row in rows]
+
+
+@router.put("/{budget_id}", response_model=BudgetOut)
+def update_budget(
+    budget_id: UUID,
+    payload: BudgetCreate,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Atualiza um orçamento existente."""
+    # Verificar se o budget pertence ao user
+    existing = db.execute(
+        text("SELECT id FROM budgets WHERE id = :id AND user_id = :uid"),
+        {"id": str(budget_id), "uid": current_user["id"]},
+    ).first()
+    if not existing:
+        raise HTTPException(404, "Orçamento não encontrado")
+
+    try:
+        row = db.execute(
+            text("""
+                UPDATE budgets
+                SET category = :category, amount = :amount, period = :period, updated_at = NOW()
+                WHERE id = :id AND user_id = :uid
+                RETURNING id, category, amount, period, created_at, updated_at
+            """),
+            {
+                "id": str(budget_id),
+                "uid": current_user["id"],
+                "category": payload.category,
+                "amount": str(payload.amount),
+                "period": payload.period,
+            },
+        ).mappings().one()
+        db.commit()
+        return dict(row)
+    except Exception as e:
+        db.rollback()
+        if "unique constraint" in str(e).lower() or "duplicate key" in str(e).lower():
+            raise HTTPException(400, "Já existe um orçamento para esta categoria e período")
+        raise HTTPException(400, "Erro ao atualizar orçamento")
+
+
+@router.delete("/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_budget(
+    budget_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> None:
+    """Apaga um orçamento."""
+    result = db.execute(
+        text("DELETE FROM budgets WHERE id = :id AND user_id = :uid"),
+        {"id": str(budget_id), "uid": current_user["id"]},
+    )
+    db.commit()
+    if result.rowcount == 0:
+        raise HTTPException(404, "Orçamento não encontrado")
+
+
+@router.get("/status", response_model=BudgetStatusList)
+def get_budget_status(
+    periodo: str = Query(default="mensal", pattern="^(mensal|trimestral|anual)$"),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+) -> dict[str, Any]:
+    """
+    Devolve o status de todos os orçamentos do user para o período especificado.
+    Calcula gasto real vs limite e classifica como ok/warning/exceeded.
+    """
+    # Buscar orçamentos do user para o período
+    budgets_rows = db.execute(
+        text("""
+            SELECT id, category, amount, period
+            FROM budgets
+            WHERE user_id = :uid AND period = :period
+            ORDER BY category
+        """),
+        {"uid": current_user["id"], "period": periodo},
+    ).mappings().all()
+
+    if not budgets_rows:
+        return {
+            "budgets": [],
+            "total_limit": Decimal("0"),
+            "total_spent": Decimal("0"),
+        }
+
+    # Para cada budget, calcular gasto no período
+    interval = PERIOD_MAP.get(periodo, "1 month")
+    budget_statuses = []
+    total_limit = Decimal("0")
+    total_spent = Decimal("0")
+
+    for b in budgets_rows:
+        budget_id = b["id"]
+        category = b["category"]
+        limit = Decimal(str(b["amount"]))
+
+        # Calcular gasto no período para esta categoria
+        spent_row = db.execute(
+            text(f"""
+                SELECT COALESCE(SUM(amount), 0) as total
+                FROM expenses
+                WHERE user_id = :uid
+                  AND category = :category
+                  AND expense_date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '{interval}' + INTERVAL '{interval}'
+                  AND expense_date < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+            """),
+            {"uid": current_user["id"], "category": category},
+        ).mappings().one()
+
+        spent = Decimal(str(spent_row["total"]))
+        remaining = limit - spent
+        pct_used = float((spent / limit * 100) if limit > 0 else 0)
+
+        if pct_used >= 100:
+            status_str = "exceeded"
+        elif pct_used >= 80:
+            status_str = "warning"
+        else:
+            status_str = "ok"
+
+        budget_statuses.append(BudgetStatus(
+            budget_id=budget_id,
+            category=category,
+            limit=limit,
+            spent=spent,
+            remaining=remaining,
+            pct_used=round(pct_used, 1),
+            status=status_str,
+        ))
+
+        total_limit += limit
+        total_spent += spent
+
+    return BudgetStatusList(
+        budgets=budget_statuses,
+        total_limit=total_limit,
+        total_spent=total_spent,
+    )

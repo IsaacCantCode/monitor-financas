@@ -8,6 +8,7 @@ import ExpenseFilters from "@/components/ExpenseFilters";
 import EditExpenseModal from "@/components/EditExpenseModal";
 import DeleteExpenseDialog from "@/components/DeleteExpenseDialog";
 import ComparisonCard from "@/components/ComparisonCard";
+import BudgetSummaryCard from "@/components/BudgetSummaryCard";
 import { formatCurrency } from "@/lib/format";
 
 // Dynamic imports for heavy Recharts components (lazy-loaded, no SSR)
@@ -28,6 +29,7 @@ import {
   obterContas,
   obterInsights,
   obterComparacao,
+  obterStatusOrcamentos,
   ResumoFinanceiro,
   AccountsSummary,
   Periodo,
@@ -38,6 +40,7 @@ import {
   Account,
   InsightsResponse,
   Comparacao,
+  BudgetStatus,
 } from "@/lib/api";
 
 const PERIODOS: { value: Periodo; label: string }[] = [
@@ -73,6 +76,9 @@ export default function DashboardPage() {
   // Comparison state (FASE 11)
   const [comparacao, setComparacao] = useState<Comparacao | null>(null);
   const [loadingComparacao, setLoadingComparacao] = useState(false);
+
+  // Budget status state (FASE 12 - US-19)
+  const [orcamentosStatus, setOrcamentosStatus] = useState<BudgetStatus[]>([]);
 
   // Despesas state
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -196,6 +202,27 @@ export default function DashboardPage() {
       })
       .finally(() => {
         if (!cancelled) setLoadingComparacao(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [periodo]);
+
+  // Fetch budget status when period changes (FASE 12 - US-19)
+  useEffect(() => {
+    let cancelled = false;
+    // Mapear período do dashboard para período de orçamento
+    const budgetPeriod = periodo === "semanal" || periodo === "mensal" || periodo === "bimestral"
+      ? "mensal"
+      : periodo === "trimestral" || periodo === "semestral"
+      ? "trimestral"
+      : "anual";
+    obterStatusOrcamentos(budgetPeriod)
+      .then((data) => {
+        if (!cancelled) setOrcamentosStatus(data.budgets);
+      })
+      .catch(() => {
+        if (!cancelled) setOrcamentosStatus([]);
       });
     return () => {
       cancelled = true;
@@ -326,7 +353,7 @@ export default function DashboardPage() {
           <Suggestions sugestoes={insights} loading={loadingInsights} periodo={periodo} />
         </div>
 
-        {/* Sidebar: Património Líquido + Encargos Fixos + Comparação */}
+        {/* Sidebar: Património Líquido + Encargos Fixos + Comparação + Orçamentos */}
         <div className="space-y-[var(--space-section-gap-lg)]">
           <NetWorthCard data={contasSummary} />
 
@@ -336,6 +363,9 @@ export default function DashboardPage() {
 
           {/* Comparação de Períodos (FASE 11) */}
           <ComparisonCard comparacao={comparacao} loading={loadingComparacao} />
+
+          {/* Orçamentos (FASE 12 - US-19) */}
+          <BudgetSummaryCard budgets={orcamentosStatus} />
 
           {/* Resumo rápido */}
           <div className="glass-card p-6">

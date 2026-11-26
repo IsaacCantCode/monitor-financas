@@ -11,13 +11,15 @@ from app.db import engine
 @pytest.fixture(autouse=True)
 def clean_db():
     """
-    Limpa dados de teste da base de dados antes de cada teste.
+    Limpa dados de teste da base de dados antes e depois de cada teste.
     Remove usuários com emails de teste para evitar conflitos entre runs.
     """
-    yield
-    # Cleanup após o teste - ordem correta devido a FKs
+    # Cleanup ANTES do teste
     with engine.begin() as conn:
-        # Primeiro apaga transações (expenses, incomes) dos users de teste
+        conn.execute(text("""
+            DELETE FROM budgets
+            WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@test.pt')
+        """))
         conn.execute(text("""
             DELETE FROM expenses
             WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@test.pt')
@@ -26,12 +28,43 @@ def clean_db():
             DELETE FROM incomes
             WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@test.pt')
         """))
-        # Depois apaga contas dos users de teste
         conn.execute(text("""
             DELETE FROM accounts
             WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@test.pt')
         """))
-        # Por último apaga os users de teste
+        conn.execute(text("""
+            DELETE FROM recurring_expenses
+            WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@test.pt')
+        """))
+        conn.execute(text("""
+            DELETE FROM users
+            WHERE email LIKE '%@test.pt'
+        """))
+
+    yield
+
+    # Cleanup após o teste - ordem correta devido a FKs
+    with engine.begin() as conn:
+        conn.execute(text("""
+            DELETE FROM budgets
+            WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@test.pt')
+        """))
+        conn.execute(text("""
+            DELETE FROM expenses
+            WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@test.pt')
+        """))
+        conn.execute(text("""
+            DELETE FROM incomes
+            WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@test.pt')
+        """))
+        conn.execute(text("""
+            DELETE FROM accounts
+            WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@test.pt')
+        """))
+        conn.execute(text("""
+            DELETE FROM recurring_expenses
+            WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@test.pt')
+        """))
         conn.execute(text("""
             DELETE FROM users
             WHERE email LIKE '%@test.pt'
