@@ -26,23 +26,7 @@ O **Monitor de Finanças** permite:
 - **Chat assistente** com function calling (criar/listar/apagar despesas, consultar totais)
 - **Multi-user** com isolamento de dados (JWT em cookie httpOnly + bcrypt)
 
----
 
-## Screenshots
-
-| Dashboard | Registar Despesa |
-|:---:|:---:|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Registar](docs/screenshots/registar.png) |
-
-| Contas & Património | Rendimentos |
-|:---:|:---:|
-| ![Contas](docs/screenshots/contas.png) | ![Rendimentos](docs/screenshots/rendimentos.png) |
-
-| Despesas Fixas | Login |
-|:---:|:---:|
-| ![Despesas Fixas](docs/screenshots/despesas-fixas.png) | ![Login](docs/screenshots/login.png) |
-
-> **Nota**: Adicione os screenshots na pasta `docs/screenshots/` antes de publicar.
 
 ---
 
