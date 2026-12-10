@@ -9,6 +9,8 @@ import EditExpenseModal from "@/components/EditExpenseModal";
 import DeleteExpenseDialog from "@/components/DeleteExpenseDialog";
 import ComparisonCard from "@/components/ComparisonCard";
 import BudgetSummaryCard from "@/components/BudgetSummaryCard";
+import AlertBanner from "@/components/AlertBanner";
+import ForecastCard from "@/components/ForecastCard";
 import { formatCurrency } from "@/lib/format";
 
 // Dynamic imports for heavy Recharts components (lazy-loaded, no SSR)
@@ -30,6 +32,7 @@ import {
   obterInsights,
   obterComparacao,
   obterStatusOrcamentos,
+  obterAlertasAtivos,
   ResumoFinanceiro,
   AccountsSummary,
   Periodo,
@@ -41,6 +44,7 @@ import {
   InsightsResponse,
   Comparacao,
   BudgetStatus,
+  ActiveAlert,
 } from "@/lib/api";
 
 const PERIODOS: { value: Periodo; label: string }[] = [
@@ -79,6 +83,9 @@ export default function DashboardPage() {
 
   // Budget status state (FASE 12 - US-19)
   const [orcamentosStatus, setOrcamentosStatus] = useState<BudgetStatus[]>([]);
+
+  // Alerts state (FASE 12 - US-18)
+  const [alertas, setAlertas] = useState<ActiveAlert[]>([]);
 
   // Despesas state
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -229,6 +236,21 @@ export default function DashboardPage() {
     };
   }, [periodo]);
 
+  // Fetch active alerts when period changes (FASE 12 - US-18)
+  useEffect(() => {
+    let cancelled = false;
+    obterAlertasAtivos()
+      .then((data) => {
+        if (!cancelled) setAlertas(data);
+      })
+      .catch(() => {
+        if (!cancelled) setAlertas([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [periodo]);
+
   // Stable sorted expenses - prevents render loop from unstable sort
   // Must be before conditional returns to maintain hook order
   const sortedExpenses = useMemo(() => {
@@ -309,6 +331,9 @@ export default function DashboardPage() {
         </select>
       </div>
 
+      {/* Alertas ativos (FASE 12 - US-18) */}
+      <AlertBanner alerts={alertas} />
+
       {/* KPI Cards - Fixed grid: 2 cols mobile, 4 desktop */}
       <KpiCards data={resumo} />
 
@@ -367,6 +392,9 @@ export default function DashboardPage() {
           {/* Orçamentos (FASE 12 - US-19) */}
           <BudgetSummaryCard budgets={orcamentosStatus} />
 
+          {/* Previsão Próximo Mês (FASE 12 - US-20) */}
+          <ForecastCard />
+
           {/* Resumo rápido */}
           <div className="glass-card p-6">
             <h3 className="font-semibold text-white mb-[var(--space-3)]">Detalhe do Período</h3>
@@ -392,7 +420,7 @@ export default function DashboardPage() {
               <div className="flex justify-between border-t border-white/10 pt-3">
                 <dt className="text-white/60">Taxa de poupança</dt>
                 <dd className={`font-bold ${resumo.taxa_poupanca >= 20 ? "text-green-400" : resumo.taxa_poupanca >= 10 ? "text-amber-400" : "text-red-400"}`}>
-                  {resumo.taxa_poupanca.toFixed(1)}%
+                  {Number(resumo.taxa_poupanca).toFixed(1)}%
                 </dd>
               </div>
             </dl>

@@ -540,7 +540,11 @@ def chat(
     messages = [{"role": "system", "content": SYSTEM_PROMPT}]
     messages.extend([{"role": m.role, "content": m.content} for m in request.messages])
 
+    # Debug log
+    print("CHAT: pedido recebido", flush=True)
+
     try:
+        print("CHAT: a chamar IA (1ª chamada)", flush=True)
         response = client.chat.completions.create(
             model=settings.llm_model,
             messages=messages,
@@ -548,8 +552,10 @@ def chat(
             tool_choice="auto",
             temperature=0.3,
         )
+        print("CHAT: IA respondeu (1ª chamada)", flush=True)
     except Exception as exc:
-        # Fallback quando a IA falha (quota, erro de rede, etc.)
+        print(f"CHAT: IA falhou na 1ª chamada: {exc}", flush=True)
+        # Fallback quando a IA falha (quota, erro de rede, timeout, etc.)
         user_msg = request.messages[-1].content if request.messages else ""
         fallback_resp, fallback_actions = _fallback_chat_response(user_msg, db, user_id)
         return ChatResponse(response=fallback_resp, actions=fallback_actions)
@@ -584,13 +590,16 @@ def chat(
 
         # Get final response after tool execution
         try:
+            print("CHAT: a chamar IA (follow-up após tools)", flush=True)
             followup = client.chat.completions.create(
                 model=settings.llm_model,
                 messages=messages,
                 temperature=0.3,
             )
+            print("CHAT: IA respondeu (follow-up)", flush=True)
             final_content = followup.choices[0].message.content or ""
-        except Exception:
+        except Exception as exc:
+            print(f"CHAT: IA falhou no follow-up: {exc}", flush=True)
             final_content = "Ação executada. O que mais posso ajudar?"
     else:
         final_content = message.content or "Como posso ajudar?"

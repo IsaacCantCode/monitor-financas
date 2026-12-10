@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import expenses, summary, chat, incomes, accounts, recurring, auth, budgets
+from app.routers import expenses, summary, chat, incomes, accounts, recurring, auth, budgets, alerts
 
 app = FastAPI(title="Monitor Inteligente de Finanças Pessoais", version="0.1.0")
 
@@ -24,6 +24,7 @@ app.include_router(summary.router, prefix="/api", tags=["resumo"])
 app.include_router(chat.router, prefix="/api", tags=["chat"])
 app.include_router(recurring.router, prefix="/api", tags=["despesas-fixas"])
 app.include_router(budgets.router, prefix="/api/budgets", tags=["orçamentos"])
+app.include_router(alerts.router, prefix="/api/alerts", tags=["alertas"])
 
 
 @app.get("/api/health")

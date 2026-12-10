@@ -32,6 +32,22 @@ def _get_period_start(period: str) -> str:
     return f"DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '{interval}' + INTERVAL '{interval}'"
 
 
+def _period_to_month_start(period: str) -> date:
+    """Converte o período (mensal/trimestral/anual) para o primeiro dia do período atual."""
+    today = date.today()
+    if period == "mensal":
+        return today.replace(day=1)
+    elif period == "trimestral":
+        # Primeiro dia do trimestre atual
+        quarter = (today.month - 1) // 3
+        first_month = quarter * 3 + 1
+        return today.replace(month=first_month, day=1)
+    elif period == "anual":
+        return today.replace(month=1, day=1)
+    else:
+        return today.replace(day=1)
+
+
 @router.post("", response_model=BudgetOut, status_code=status.HTTP_201_CREATED)
 def create_budget(
     payload: BudgetCreate,
@@ -40,21 +56,25 @@ def create_budget(
 ) -> dict[str, Any]:
     """Cria um novo orçamento para o user."""
     try:
+        month_start = _period_to_month_start(payload.period)
         row = db.execute(
             text("""
-                INSERT INTO budgets (user_id, category, amount, period)
-                VALUES (:user_id, :category, :amount, :period)
-                RETURNING id, category, amount, period, created_at, updated_at
+                INSERT INTO budgets (user_id, category, amount, month)
+                VALUES (:user_id, :category, :amount, :month)
+                RETURNING id, category, amount, month, created_at, updated_at
             """),
             {
                 "user_id": str(current_user["id"]),
                 "category": payload.category,
                 "amount": str(payload.amount),
-                "period": payload.period,
+                "month": month_start,
             },
         ).mappings().one()
         db.commit()
-        return dict(row)
+        result = dict(row)
+        # Convert month date back to period string for response
+        result["period"] = payload.period
+        return result
     except Exception as e:
         db.rollback()
         if "unique constraint" in str(e).lower() or "duplicate key" in str(e).lower():
@@ -70,14 +90,27 @@ def list_budgets(
     """Lista todos os orçamentos do user."""
     rows = db.execute(
         text("""
-            SELECT id, category, amount, period, created_at, updated_at
+            SELECT id, category, amount, month, created_at, updated_at
             FROM budgets
             WHERE user_id = :uid
             ORDER BY category
         """),
         {"uid": current_user["id"]},
     ).mappings().all()
-    return [dict(row) for row in rows]
+    result = []
+    for row in rows:
+        r = dict(row)
+        # Convert month date to period string
+        month_date = r["month"]
+        if month_date.day == 1 and month_date.month == 1:
+            r["period"] = "anual"
+        elif month_date.day == 1 and month_date.month in [1, 4, 7, 10]:
+            r["period"] = "trimestral"
+        else:
+            r["period"] = "mensal"
+        del r["month"]
+        result.append(r)
+    return result
 
 
 @router.put("/{budget_id}", response_model=BudgetOut)
@@ -97,23 +130,26 @@ def update_budget(
         raise HTTPException(404, "Orçamento não encontrado")
 
     try:
+        month_start = _period_to_month_start(payload.period)
         row = db.execute(
             text("""
                 UPDATE budgets
-                SET category = :category, amount = :amount, period = :period, updated_at = NOW()
+                SET category = :category, amount = :amount, month = :month, updated_at = NOW()
                 WHERE id = :id AND user_id = :uid
-                RETURNING id, category, amount, period, created_at, updated_at
+                RETURNING id, category, amount, month, created_at, updated_at
             """),
             {
                 "id": str(budget_id),
                 "uid": current_user["id"],
                 "category": payload.category,
                 "amount": str(payload.amount),
-                "period": payload.period,
+                "month": month_start,
             },
         ).mappings().one()
         db.commit()
-        return dict(row)
+        result = dict(row)
+        result["period"] = payload.period
+        return result
     except Exception as e:
         db.rollback()
         if "unique constraint" in str(e).lower() or "duplicate key" in str(e).lower():
@@ -146,16 +182,17 @@ def get_budget_status(
     """
     Devolve o status de todos os orçamentos do user para o período especificado.
     Calcula gasto real vs limite e classifica como ok/warning/exceeded.
+    Usa janela rolling (últimos N dias) consistente com /resumo-financeiro.
     """
-    # Buscar orçamentos do user para o período
+    # Buscar todos os orçamentos do user (não filtrar por month, pois o período é passado como parâmetro)
     budgets_rows = db.execute(
         text("""
-            SELECT id, category, amount, period
+            SELECT id, category, amount, month
             FROM budgets
-            WHERE user_id = :uid AND period = :period
+            WHERE user_id = :uid
             ORDER BY category
         """),
-        {"uid": current_user["id"], "period": periodo},
+        {"uid": current_user["id"]},
     ).mappings().all()
 
     if not budgets_rows:
@@ -165,8 +202,14 @@ def get_budget_status(
             "total_spent": Decimal("0"),
         }
 
-    # Para cada budget, calcular gasto no período
-    interval = PERIOD_MAP.get(periodo, "1 month")
+    # Mapear período para intervalo rolling (consistente com PERIOD_MAP do summary)
+    period_intervals = {
+        "mensal": "30 days",
+        "trimestral": "90 days",
+        "anual": "365 days",
+    }
+    interval = period_intervals.get(periodo, "30 days")
+
     budget_statuses = []
     total_limit = Decimal("0")
     total_spent = Decimal("0")
@@ -176,15 +219,14 @@ def get_budget_status(
         category = b["category"]
         limit = Decimal(str(b["amount"]))
 
-        # Calcular gasto no período para esta categoria
+        # Calcular gasto no período rolling para esta categoria
         spent_row = db.execute(
             text(f"""
                 SELECT COALESCE(SUM(amount), 0) as total
                 FROM expenses
                 WHERE user_id = :uid
                   AND category = :category
-                  AND expense_date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '{interval}' + INTERVAL '{interval}'
-                  AND expense_date < DATE_TRUNC('month', CURRENT_DATE) + INTERVAL '1 month'
+                  AND expense_date >= CURRENT_DATE - INTERVAL '{interval}'
             """),
             {"uid": current_user["id"], "category": category},
         ).mappings().one()

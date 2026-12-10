@@ -15,7 +15,7 @@ export const viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-PT">
+    <html lang="pt-PT" suppressHydrationWarning>
       <body className="min-h-screen bg-[var(--color-base)] text-[var(--color-text-primary)]">
         <a href="#main-content" className="skip-link">
           Saltar para conteúdo principal

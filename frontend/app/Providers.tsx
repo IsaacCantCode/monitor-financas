@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { Suspense } from "react";
 import Header from "@/components/Header";
 import { ReactNode } from "react";
+import { ThemeProvider } from "next-themes";
 
 // Dynamic import for ChatAssistant (lazy-loaded, no SSR)
 const ChatAssistant = dynamic(() => import("@/components/ChatAssistant"), { ssr: false });
@@ -30,8 +31,10 @@ function ProvidersInner({ children }: { children: ReactNode }) {
 
 export default function Providers({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[var(--color-base)]" />}>
-      <ProvidersInner>{children}</ProvidersInner>
-    </Suspense>
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false}>
+      <Suspense fallback={<div className="min-h-screen bg-[var(--color-base)]" />}>
+        <ProvidersInner>{children}</ProvidersInner>
+      </Suspense>
+    </ThemeProvider>
   );
 }

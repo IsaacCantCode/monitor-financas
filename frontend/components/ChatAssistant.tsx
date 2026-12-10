@@ -45,16 +45,28 @@ export default function ChatAssistant() {
     setLoading(true);
     setMessages((prev) => [...prev, { role: "user", content: userMsg }]);
 
+    // AbortController com timeout de 35s (backend tem 30s, damos margem)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 35000);
+
     try {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: [{ role: "user", content: userMsg }], periodo }),
+        signal: controller.signal,
+        credentials: "include",
       });
+      clearTimeout(timeoutId);
       const data: ChatResponse = await res.json();
       setMessages((prev) => [...prev, { role: "assistant", content: data.response }]);
-    } catch {
-      setMessages((prev) => [...prev, { role: "assistant", content: "Erro de ligação. Tenta novamente." }]);
+    } catch (err) {
+      clearTimeout(timeoutId);
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setMessages((prev) => [...prev, { role: "assistant", content: "A pedido demorou demasiado. Tenta novamente." }]);
+      } else {
+        setMessages((prev) => [...prev, { role: "assistant", content: "Erro de ligação. Tenta novamente." }]);
+      }
     } finally {
       setLoading(false);
     }

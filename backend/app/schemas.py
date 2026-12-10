@@ -335,3 +335,48 @@ class BudgetStatusList(BaseModel):
     budgets: list[BudgetStatus]
     total_limit: Decimal
     total_spent: Decimal
+
+
+# =============================================================================
+# FASE 12 — ALERTAS (US-18)
+# =============================================================================
+
+class SpendingAlertBase(BaseModel):
+    budget_id: UUID
+    threshold_pct: Literal[80, 100] = 80
+
+
+class SpendingAlertCreate(SpendingAlertBase):
+    pass
+
+
+class SpendingAlertOut(SpendingAlertBase):
+    id: UUID
+    is_active: bool
+    last_triggered_at: datetime | None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ActiveAlert(BaseModel):
+    budget_id: UUID
+    category: str
+    limit: Decimal
+    spent: Decimal
+    pct_used: float
+    threshold_pct: int
+    message: str
+
+
+# --- FASE 12 — PREVISÕES (US-20) ---
+class ForecastMonth(BaseModel):
+    mes: str
+    previsto: float
+    real: float | None = None
+
+
+class PrevisaoResponse(BaseModel):
+    categoria: str
+    media_movel_3m: float
+    previsao_proximo_mes: float
+    historico: list[ForecastMonth]
+    total_previsao: float

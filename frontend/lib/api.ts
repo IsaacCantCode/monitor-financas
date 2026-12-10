@@ -577,3 +577,62 @@ export async function apagarOrcamento(id: string): Promise<void> {
 export async function obterStatusOrcamentos(periodo: "mensal" | "trimestral" | "anual" = "mensal"): Promise<BudgetStatusList> {
   return request<BudgetStatusList>(`/budgets/status?periodo=${periodo}`);
 }
+
+// --- FASE 12 — ALERTAS (US-18) ---
+export type SpendingAlert = {
+  id: string;
+  budget_id: string;
+  threshold_pct: 80 | 100;
+  is_active: boolean;
+  last_triggered_at: string | null;
+  created_at: string;
+};
+
+export type ActiveAlert = {
+  budget_id: string;
+  category: string;
+  limit: number;
+  spent: number;
+  pct_used: number;
+  threshold_pct: number;
+  message: string;
+};
+
+export async function obterAlertas(): Promise<SpendingAlert[]> {
+  return request<SpendingAlert[]>("/alerts");
+}
+
+export async function criarAlerta(data: { budget_id: string; threshold_pct: 80 | 100 }): Promise<SpendingAlert> {
+  return request<SpendingAlert>("/alerts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+}
+
+export async function apagarAlerta(id: string): Promise<void> {
+  return request<void>(`/alerts/${id}`, { method: "DELETE" });
+}
+
+export async function obterAlertasAtivos(): Promise<ActiveAlert[]> {
+  return request<ActiveAlert[]>("/alerts/active");
+}
+
+// --- FASE 12 — PREVISÕES (US-20) ---
+export type ForecastMonth = {
+  mes: string;
+  previsto: number;
+  real: number | null;
+};
+
+export type PrevisaoResponse = {
+  categoria: string;
+  media_movel_3m: number;
+  previsao_proximo_mes: number;
+  historico: ForecastMonth[];
+  total_previsao: number;
+};
+
+export async function obterPrevisao(): Promise<PrevisaoResponse[]> {
+  return request<PrevisaoResponse[]>("/previsao");
+}

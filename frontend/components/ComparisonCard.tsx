@@ -44,21 +44,21 @@ export default function ComparisonCard({ comparacao, loading }: ComparisonCardPr
         <div>
           <p className="text-xs text-white/45 mb-1">Período atual</p>
           <p className="text-2xl font-bold tabular-nums text-white">
-            {comparacao.periodo_atual.total.toFixed(2)} €
+            {Number(comparacao.periodo_atual.total).toFixed(2)} €
           </p>
         </div>
         <div>
           <p className="text-xs text-white/45 mb-1">Período anterior</p>
           <p className="text-2xl font-bold tabular-nums text-white/60">
-            {comparacao.periodo_anterior.total.toFixed(2)} €
+            {Number(comparacao.periodo_anterior.total).toFixed(2)} €
           </p>
         </div>
       </div>
 
       {/* Delta total */}
       <div className={`flex items-center gap-2 mb-4 text-sm font-medium ${corDelta}`}>
-        <span>{sinal}{comparacao.delta_total.toFixed(2)} €</span>
-        <span className="text-xs opacity-80">({sinal}{comparacao.delta_total_pct.toFixed(1)}%)</span>
+        <span>{sinal}{Number(comparacao.delta_total).toFixed(2)} €</span>
+        <span className="text-xs opacity-80">({sinal}{Number(comparacao.delta_total_pct).toFixed(1)}%)</span>
       </div>
 
       {/* Variações por categoria (top 5) */}
@@ -75,7 +75,7 @@ export default function ComparisonCard({ comparacao, loading }: ComparisonCardPr
               <div key={cat} className="flex items-center justify-between text-sm">
                 <span className="text-white/70">{cat}</span>
                 <span className={`tabular-nums font-medium ${c}`}>
-                  {s}{v.delta_abs.toFixed(2)} € ({s}{v.delta_pct.toFixed(0)}%)
+                  {s}{Number(v.delta_abs).toFixed(2)} € ({s}{Number(v.delta_pct).toFixed(0)}%)
                 </span>
               </div>
             );

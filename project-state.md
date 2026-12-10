@@ -170,6 +170,10 @@ type Props = {
 | `Suggestions` | `sugestoes: string[]` | `app/dashboard/page.tsx` |
 | `ChatAssistant` | — | `app/Providers.tsx` | **FASE 6.6 + Mobile Polish**: Floating `fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full liquid-control`; mobile dense glass `max-md:bg-[#080b10]/82 max-md:backdrop-blur-2xl max-md:bottom-24` |
 | `AmbientFoggyLight` | — | `app/layout.tsx` | **Interactive Liquid Glass**: Mouse-following volumetric fog (650px, blur 120px), updates `--mouse-x/--mouse-y` on `.glass-card` hover for radial highlight |
+| `BudgetCard` | `budget: BudgetCardData`, `onEdit`, `onDelete` | `app/orcamentos/page.tsx`, `app/dashboard/page.tsx` (via BudgetSummaryCard) | **FASE 12**: glass-card, progress bar (green/yellow/red), status badge |
+| `BudgetSummaryCard` | `budgets: BudgetStatus[]` | `app/dashboard/page.tsx` (sidebar) | **FASE 12**: Top 3 budgets by % used, mini progress bars, "Ver todos" link |
+| `AlertBanner` | `alerts?: ActiveAlert[]` | `app/dashboard/page.tsx` | **FASE 12 (US-18)**: Fixed top banner, exceeded (red) + warning (yellow), session dismiss |
+| `ForecastCard` | `className?` | `app/dashboard/page.tsx` (sidebar) | **FASE 12 (US-20)**: 3M moving average forecast, top 5 categories, total predicted |
 
 ---
 
@@ -397,13 +401,34 @@ async function apiFetch(path: string, options: RequestInit = {}): Promise<Respon
 | GET | `/resumo` | Totais por categoria + sugestões |
 | GET | `/resumo-financeiro` | Resumo completo (KPIs dashboard) |
 | GET | `/resumo-historico` | Últimos N meses (gráficos evolução) |
+| GET | `/insights` | Insights dinâmicos por período (FASE 10) |
+| GET | `/comparacao` | Comparação período atual vs anterior (FASE 11) |
+| GET | `/previsao` | Previsão próximo mês (média móvel 3M, US-20) |
+
+#### Orçamentos (`/api/budgets`) — FASE 12 (US-19)
+| Método | Path | Descrição |
+|--------|------|-----------|
+| POST | `/` | Criar orçamento |
+| GET | `/` | Listar orçamentos |
+| PUT | `/{id}` | Atualizar orçamento |
+| DELETE | `/{id}` | Apagar orçamento |
+| GET | `/status?periodo=` | Status gastos vs limite (ok/warning/exceeded) |
+
+#### Alertas (`/api/alerts`) — FASE 12 (US-18)
+| Método | Path | Descrição |
+|--------|------|-----------|
+| POST | `/` | Criar alerta (threshold 80% ou 100%) |
+| GET | `/` | Listar alertas |
+| DELETE | `/{id}` | Apagar alerta |
+| GET | `/active` | Alertas ativos (gasto >= threshold) |
 
 ### Páginas Frontend
 
 | Rota | Descrição | Componentes Principais |
 |------|-----------|------------------------|
 | `/` | Home - Registo rápido despesas | `ExpenseForm`, `ExpenseList` |
-| `/dashboard` | Dashboard completo | `KpiCards`, `IncomeExpenseChart`, `CategoryChart`, `ExpenseTable`, `NetWorthCard`, `FixedExpensesCard`, `Suggestions` |
+| `/dashboard` | Dashboard completo | `KpiCards`, `IncomeExpenseChart`, `CategoryChart`, `ExpenseTable`, `NetWorthCard`, `FixedExpensesCard`, `Suggestions`, `BudgetSummaryCard`, `ComparisonCard`, `AlertBanner`, `ForecastCard` |
+| `/orcamentos` | CRUD Orçamentos + Alertas + Status | `BudgetCard`, `BudgetSummaryCard`, alert config section |
 | `/rendimentos` | CRUD Rendimentos | Tabela + Modal formulário |
 | `/contas` | CRUD Contas + Património | Grid cards + `NetWorthCard` |
 | `/despesas-fixas` | CRUD Despesas Recorrentes | Tabela + cards resumo |
@@ -488,6 +513,7 @@ async function apiFetch(path: string, options: RequestInit = {}): Promise<Respon
 | **FASE 6.4** | ✅ **Concluída** | **Header grid-cols-3 centrado, GlassPill/GlassButton, aplicação em todas as páginas** |
 | **FASE 6.6** | ✅ **Concluída** | **Header flex flex-wrap, glass-* tints (emerald/crimson/neutral), glass-glare, bar-* chart colors, badge-* category badges, liquid-control CTAs, ChatAssistant floating button, build passing** |
 | **Mobile Polish** | ✅ **Concluída** | **Mobile nav accordion (no Sidebar), progressive scroll blur, translucent vignette, dynamic blur height, chatbot dense glass, blank space elimination** |
+| **FASE 12 (US-18, US-19, US-20)** | ✅ **Concluída** | **Orçamentos (CRUD + progress bars), Alertas 80%/100%, Previsão média móvel 3M** |
 
 ---
 

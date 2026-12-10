@@ -50,7 +50,12 @@ def _get_client() -> OpenAI:
     # Criado só quando é preciso, para os testes não exigirem chave real
     global _client
     if _client is None:
-        _client = OpenAI(api_key=settings.groq_api_key, base_url=settings.llm_base_url)
+        # Timeout de 30s para evitar bloqueio infinito se a Groq não responder
+        _client = OpenAI(
+            api_key=settings.groq_api_key,
+            base_url=settings.llm_base_url,
+            timeout=30.0,
+        )
     return _client
 
 
@@ -270,3 +275,55 @@ def extract_from_bank_statement_image(data: bytes, mime_type: str) -> ExpenseExt
             expense_date=expense_date,
             category=category,
         )
+
+
+# =============================================================================
+# FASE 10: Insights Dinâmicos por Período
+# =============================================================================
+
+INSIGHTS_PROMPT = """És um assistente financeiro. Analisa o resumo abaixo e gera 2-4
+insights curtos e acionáveis para o utilizador.
+
+Regras:
+- Cada insight deve ter 1-2 frases.
+- Menciona valores concretos (ex: "Gastaste 245€ em Alimentação").
+- Se uma categoria > 50% do total, alerta.
+- Se a poupança for negativa, alerta.
+- Se o período for semanal, foca em tendências de curto prazo.
+- Se o período for anual, foca em totais e médias.
+- Devolve APENAS um objeto JSON com a chave "insights": array de strings.
+Exemplo: {"insights": ["insight1", "insight2"]}"""
+
+
+def generate_insights(resumo: dict, periodo: str) -> list[str]:
+    """
+    Gera insights personalizados via IA (Groq).
+    Lança exceção se falhar — o router cai no fallback.
+    """
+    total = resumo.get("total", 0)
+    por_categoria = resumo.get("por_categoria", {})
+    total_rendimento = resumo.get("total_rendimento", 0)
+
+    user_content = {
+        "periodo": periodo,
+        "total_despesas": total,
+        "por_categoria": por_categoria,
+        "total_rendimento": total_rendimento,
+    }
+
+    messages = [
+        {"role": "system", "content": INSIGHTS_PROMPT},
+        {"role": "user", "content": json.dumps(user_content, ensure_ascii=False, default=str)},
+    ]
+    try:
+        data = _chat_json(messages, temperature=0.4)
+    except AIExtractionError:
+        raise
+
+    try:
+        insights = data.get("insights", [])
+        if isinstance(insights, list):
+            return [str(i) for i in insights[:4]]
+        return []
+    except Exception:
+        raise AIExtractionError("Resposta de insights inválida")

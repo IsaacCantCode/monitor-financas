@@ -52,7 +52,7 @@ export default function BudgetSummaryCard({ budgets }: BudgetSummaryCardProps) {
             <div key={budget.budget_id} className="space-y-1.5">
               <div className="flex items-center justify-between text-sm">
                 <span className="glass-pill px-2 py-0.5 text-xs font-medium">{budget.category}</span>
-                <span className={`font-medium tabular-nums ${statusColor}`}>{pct.toFixed(0)}%</span>
+                <span className={`font-medium tabular-nums ${statusColor}`}>{Number(pct).toFixed(0)}%</span>
               </div>
               <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
                 <div
@@ -61,10 +61,10 @@ export default function BudgetSummaryCard({ budgets }: BudgetSummaryCardProps) {
                 />
               </div>
               <div className="flex items-center justify-between text-xs text-white/50">
-                <span>{budget.spent.toFixed(2)} € / {budget.limit.toFixed(2)} €</span>
+                <span>{Number(budget.spent).toFixed(2)} € / {Number(budget.limit).toFixed(2)} €</span>
                 {budget.remaining < 0 && (
                   <span className="text-[var(--color-negative)]">
-                    {Math.abs(budget.remaining).toFixed(2)} € acima
+                    {Math.abs(Number(budget.remaining)).toFixed(2)} € acima
                   </span>
                 )}
               </div>

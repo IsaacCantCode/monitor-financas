@@ -9,8 +9,12 @@ import {
   atualizarOrcamento,
   apagarOrcamento,
   obterStatusOrcamentos,
+  obterAlertas,
+  criarAlerta,
+  apagarAlerta,
   Budget,
   BudgetStatus,
+  SpendingAlert,
 } from "@/lib/api";
 
 const CATEGORIES = [
@@ -32,6 +36,7 @@ const PERIODS = [
 export default function OrcamentosPage() {
   const [orcamentos, setOrcamentos] = useState<Budget[]>([]);
   const [statusOrcamentos, setStatusOrcamentos] = useState<BudgetStatus[]>([]);
+  const [alertas, setAlertas] = useState<SpendingAlert[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedPeriod, setSelectedPeriod] = useState<"mensal" | "trimestral" | "anual">("mensal");
 
@@ -47,12 +52,14 @@ export default function OrcamentosPage() {
 
   const carregarDados = useCallback(async () => {
     try {
-      const [orcamentosData, statusData] = await Promise.all([
+      const [orcamentosData, statusData, alertasData] = await Promise.all([
         obterOrcamentos(),
         obterStatusOrcamentos(selectedPeriod),
+        obterAlertas(),
       ]);
       setOrcamentos(orcamentosData);
       setStatusOrcamentos(statusData.budgets);
+      setAlertas(alertasData);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao carregar orçamentos");
     }
@@ -162,13 +169,13 @@ export default function OrcamentosPage() {
             <div>
               <p className="text-white/45 text-xs">Total Limite</p>
               <p className="font-bold text-white text-lg tabular-nums">
-                {statusOrcamentos.reduce((acc, s) => acc + s.limit, 0).toFixed(2)} €
+                {statusOrcamentos.reduce((acc, s) => acc + Number(s.limit), 0).toFixed(2)} €
               </p>
             </div>
             <div>
               <p className="text-white/45 text-xs">Total Gasto</p>
               <p className="font-bold text-[var(--color-negative)] text-lg tabular-nums">
-                {statusOrcamentos.reduce((acc, s) => acc + s.spent, 0).toFixed(2)} €
+                {statusOrcamentos.reduce((acc, s) => acc + Number(s.spent), 0).toFixed(2)} €
               </p>
             </div>
             <div>
@@ -178,15 +185,106 @@ export default function OrcamentosPage() {
                   ? "text-[var(--color-positive)]"
                   : "text-[var(--color-negative)]"
               }`}>
-                {statusOrcamentos.reduce((acc, s) => acc + s.remaining, 0).toFixed(2)} €
+                {statusOrcamentos.reduce((acc, s) => acc + Number(s.remaining), 0).toFixed(2)} €
               </p>
             </div>
             <div>
               <p className="text-white/45 text-xs">Média % Usado</p>
               <p className="font-bold text-white text-lg tabular-nums">
-                {(statusOrcamentos.reduce((acc, s) => acc + s.pct_used, 0) / statusOrcamentos.length).toFixed(0)}%
+                {(statusOrcamentos.reduce((acc, s) => acc + Number(s.pct_used), 0) / statusOrcamentos.length).toFixed(0)}%
               </p>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Alertas por orçamento */}
+      {statusOrcamentos.length > 0 && (
+        <div className="glass-card p-4">
+          <h3 className="font-semibold text-white mb-3 flex items-center gap-2">
+            <span>⚠</span>
+            Alertas de Gasto
+          </h3>
+          <p className="text-white/50 text-sm mb-3">Configure alertas para ser notificado quando o gasto atingir 80% ou 100% do orçamento.</p>
+          <div className="space-y-3">
+            {statusOrcamentos.map((status) => {
+              const budgetAlerts = alertas.filter((a) => a.budget_id === status.budget_id);
+              const has80 = budgetAlerts.some((a) => a.threshold_pct === 80);
+              const has100 = budgetAlerts.some((a) => a.threshold_pct === 100);
+              return (
+                <div key={status.budget_id} className="flex items-center justify-between p-3 bg-white/5 rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <span className="badge-coral px-3 py-1 rounded-full text-sm">{status.category}</span>
+                    <span className="text-white/70 text-sm">{Number(status.pct_used).toFixed(0)}% usado</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={async () => {
+                        try {
+                          await criarAlerta({ budget_id: status.budget_id, threshold_pct: 80 });
+                          toast.success("Alerta 80% criado");
+                          const newAlertas = await obterAlertas();
+                          setAlertas(newAlertas);
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Erro ao criar alerta");
+                        }
+                      }}
+                      disabled={has80}
+                      className={`px-3 py-1.5 text-xs rounded-full transition-colors ${
+                        has80
+                          ? "bg-green-500/20 text-green-400 cursor-not-allowed"
+                          : "bg-amber-500/20 text-amber-400 hover:bg-amber-500/30"
+                      }`}
+                    >
+                      {has80 ? "✓ 80%" : "+ 80%"}
+                    </button>
+                    <button
+                      onClick={async () => {
+                        try {
+                          await criarAlerta({ budget_id: status.budget_id, threshold_pct: 100 });
+                          toast.success("Alerta 100% criado");
+                          const newAlertas = await obterAlertas();
+                          setAlertas(newAlertas);
+                        } catch (err) {
+                          toast.error(err instanceof Error ? err.message : "Erro ao criar alerta");
+                        }
+                      }}
+                      disabled={has100}
+                      className={`px-3 py-1.5 text-xs rounded-full transition-colors ${
+                        has100
+                          ? "bg-green-500/20 text-green-400 cursor-not-allowed"
+                          : "bg-red-500/20 text-red-400 hover:bg-red-500/30"
+                      }`}
+                    >
+                      {has100 ? "✓ 100%" : "+ 100%"}
+                    </button>
+                    {budgetAlerts.length > 0 && (
+                      <div className="flex items-center gap-1 ml-2">
+                        {budgetAlerts.map((alert) => (
+                          <button
+                            key={alert.id}
+                            onClick={async () => {
+                              try {
+                                await apagarAlerta(alert.id);
+                                toast.success("Alerta removido");
+                                const newAlertas = await obterAlertas();
+                                setAlertas(newAlertas);
+                              } catch (err) {
+                                toast.error(err instanceof Error ? err.message : "Erro ao remover alerta");
+                              }
+                            }}
+                            className="p-1 text-white/50 hover:text-white/80 transition-colors"
+                            aria-label={`Remover alerta ${alert.threshold_pct}%`}
+                          >
+                            ×
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

@@ -64,6 +64,7 @@ export default function Header() {
     { href: "/rendimentos", label: "Rendimentos" },
     { href: "/contas", label: "Contas" },
     { href: "/despesas-fixas", label: "Despesas Fixas" },
+    { href: "/orcamentos", label: "Orçamentos" },
   ];
 
   return (

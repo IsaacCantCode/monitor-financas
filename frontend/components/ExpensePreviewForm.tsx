@@ -102,7 +102,7 @@ export default function ExpensePreviewForm({ preview, onConfirm, onCancel, conta
   // Format duplicates for display
   const formatDuplicate = (d: Expense) => {
     const date = new Date(d.expense_date).toLocaleDateString("pt-PT");
-    return `${d.merchant} • ${d.amount.toFixed(2)}€ • ${date} • ${d.category}`;
+    return `${d.merchant} • ${Number(d.amount).toFixed(2)}€ • ${date} • ${d.category}`;
   };
 
   return (

@@ -93,11 +93,15 @@ def test_income_isolated(client_a: TestClient, client_b: TestClient):
     _register_and_login(client_a, unique_email("alice4"))
     _register_and_login(client_b, unique_email("bob4"))
 
+    # Use today's date to ensure it falls within default "mensal" period
+    from datetime import date
+    today = date.today().isoformat()
+
     client_a.post("/api/incomes", json={
         "source": "Salário",
         "amount": 2000,
         "frequency": "mensal",
-        "income_date": "2026-11-01",
+        "income_date": today,
         "category": "Salário"
     })
 

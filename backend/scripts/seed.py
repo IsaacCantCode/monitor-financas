@@ -160,17 +160,18 @@ def seed_rendimentos(conn, user_id, account_ids):
 
         conn.execute(
             text("""
-                INSERT INTO incomes (user_id, source, amount, currency, frequency, income_date, category, account_id)
-                VALUES (:u, :s, :a, :c, :f, :d, :cat, :acc)
+                INSERT INTO incomes (user_id, description, source, amount, currency, frequency, income_date, category, account_id)
+                VALUES (:u, :desc, :s, :a, :c, :f, :d, :cat, :acc)
             """),
             {
                 "u": user_id,
-                "s": "Salário",
+                "desc": "Salário",
+                "s": "manual",
                 "a": 2200.00,
                 "c": "EUR",
                 "f": "mensal",
                 "d": income_date,
-                "cat": "Salário",
+                "cat": "Outros",
                 "acc": conta_corrente_id
             }
         )

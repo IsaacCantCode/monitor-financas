@@ -65,21 +65,21 @@ export default function BudgetCard({ budget, onEdit, onDelete }: BudgetCardProps
       <div className="grid grid-cols-2 gap-2 text-sm">
         <div>
           <p className="text-white/45 text-xs">Limite</p>
-          <p className="font-semibold text-white tabular-nums">{budget.limit.toFixed(2)} €</p>
+          <p className="font-semibold text-white tabular-nums">{Number(budget.limit).toFixed(2)} €</p>
         </div>
         <div>
           <p className="text-white/45 text-xs">Gasto</p>
-          <p className="font-semibold text-white tabular-nums">{budget.spent.toFixed(2)} €</p>
+          <p className="font-semibold text-white tabular-nums">{Number(budget.spent).toFixed(2)} €</p>
         </div>
         <div>
           <p className="text-white/45 text-xs">Restante</p>
           <p className={`font-semibold tabular-nums ${budget.remaining >= 0 ? "text-[var(--color-positive)]" : "text-[var(--color-negative)]"}`}>
-            {budget.remaining.toFixed(2)} €
+            {Number(budget.remaining).toFixed(2)} €
           </p>
         </div>
         <div>
           <p className="text-white/45 text-xs">Usado</p>
-          <p className={`font-bold tabular-nums ${textColor}`}>{pct.toFixed(0)}%</p>
+          <p className={`font-bold tabular-nums ${textColor}`}>{Number(pct).toFixed(0)}%</p>
         </div>
       </div>
 
@@ -105,7 +105,7 @@ export default function BudgetCard({ budget, onEdit, onDelete }: BudgetCardProps
         </span>
         {budget.remaining < 0 && (
           <span className="text-xs text-[var(--color-negative)]">
-            {Math.abs(budget.remaining).toFixed(2)} € acima
+            {Math.abs(Number(budget.remaining)).toFixed(2)} € acima
           </span>
         )}
       </div>
