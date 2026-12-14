@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { login } from "@/lib/api";
 import { saveUser } from "@/lib/auth";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -21,8 +19,8 @@ export default function LoginPage() {
     try {
       const result = await login(email, password);
       saveUser(result.user);
-      router.refresh();
-      router.push("/dashboard");
+      // Hard redirect to ensure cookie is picked up
+      window.location.href = "/dashboard";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Credenciais inválidas");
     } finally {
