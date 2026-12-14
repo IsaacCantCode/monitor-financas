@@ -13,7 +13,13 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  const response = NextResponse.json({}, { status: backendRes.status });
+  // Handle 204 No Content - cannot have body with 204
+  let response: NextResponse;
+  if (backendRes.status === 204) {
+    response = new NextResponse(null, { status: 204 });
+  } else {
+    response = NextResponse.json({}, { status: backendRes.status });
+  }
 
   // Delete cookie on frontend domain — MUST match login attributes exactly
   response.cookies.set("token", "", {
