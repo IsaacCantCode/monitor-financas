@@ -14,11 +14,6 @@ interface ChatAction {
   error?: string;
 }
 
-interface ChatResponse {
-  response: string;
-  actions: ChatAction[];
-}
-
 interface StreamEvent {
   type: "token" | "done" | "error";
   content?: string;
