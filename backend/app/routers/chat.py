@@ -616,9 +616,10 @@ async def chat_stream(
 ):
     """
     Streaming chat endpoint using Server-Sent Events (SSE).
-    Returns a stream of tokens as they arrive from the AI.
+    Handles tool calls: first call (non-stream) detects tools, executes them,
+    then streams the final response.
     """
-    from app.ai import AIExtractionError
+    from app.ai import AIExtractionError, _chat_stream, _get_client
     user_id = current_user["id"]
 
     # Convert messages to OpenAI format
@@ -628,25 +629,70 @@ async def chat_stream(
     print("CHAT STREAM: pedido recebido", flush=True)
 
     async def event_generator():
+        actions = []
+        client = _get_client()
+
+        # First call: detect tool calls (non-streaming for simplicity)
         try:
-            print("CHAT STREAM: a chamar IA (streaming)", flush=True)
-            async for chunk in _chat_stream(messages, tools=TOOLS, tool_choice="auto"):
-                # Send each chunk as SSE
-                yield f"data: {json.dumps({'type': 'token', 'content': chunk}, ensure_ascii=False)}\n\n"
-        except AIExtractionError as exc:
-            # Fallback quando a IA falha
-            print(f"CHAT STREAM: IA falhou: {exc}", flush=True)
+            print("CHAT STREAM: a chamar IA (1ª chamada para detetar tools)", flush=True)
+            response = client.chat.completions.create(
+                model=settings.llm_model,
+                messages=messages,
+                tools=TOOLS,
+                tool_choice="auto",
+                temperature=0.3,
+            )
+            print("CHAT STREAM: IA respondeu (1ª chamada)", flush=True)
+        except Exception as exc:
+            print(f"CHAT STREAM: IA falhou na 1ª chamada: {exc}", flush=True)
             user_msg = request.messages[-1].content if request.messages else ""
             fallback_resp, fallback_actions = _fallback_chat_response(user_msg, db, user_id)
             yield f"data: {json.dumps({'type': 'done', 'response': fallback_resp, 'actions': fallback_actions}, ensure_ascii=False)}\n\n"
             return
+
+        message = response.choices[0].message
+
+        # Execute tool calls if any
+        if message.tool_calls:
+            for tool_call in message.tool_calls:
+                func_name = tool_call.function.name
+                args = json.loads(tool_call.function.arguments)
+
+                if func_name in TOOL_FUNCTIONS:
+                    try:
+                        result = TOOL_FUNCTIONS[func_name](db, user_id, **args)
+                        actions.append({"tool": func_name, "args": args, "result": result})
+
+                        # Add tool result to messages for follow-up
+                        messages.append({
+                            "role": "assistant",
+                            "content": None,
+                            "tool_calls": [{"id": tool_call.id, "type": "function", "function": {"name": func_name, "arguments": tool_call.function.arguments}}]
+                        })
+                        messages.append({
+                            "role": "tool",
+                            "tool_call_id": tool_call.id,
+                            "content": json.dumps(result, ensure_ascii=False, default=str),
+                        })
+                    except Exception as exc:
+                        actions.append({"tool": func_name, "args": args, "error": str(exc)})
+
+        # Second call: stream the final response
+        try:
+            print("CHAT STREAM: a chamar IA (streaming follow-up)", flush=True)
+            async for chunk in _chat_stream(messages):
+                yield f"data: {json.dumps({'type': 'token', 'content': chunk}, ensure_ascii=False)}\n\n"
+        except AIExtractionError as exc:
+            print(f"CHAT STREAM: IA falhou no streaming: {exc}", flush=True)
+            yield f"data: {json.dumps({'type': 'error', 'content': 'Erro ao gerar resposta. Tenta novamente.'}, ensure_ascii=False)}\n\n"
+            return
         except Exception as exc:
-            print(f"CHAT STREAM: erro inesperado: {exc}", flush=True)
+            print(f"CHAT STREAM: erro inesperado no streaming: {exc}", flush=True)
             yield f"data: {json.dumps({'type': 'error', 'content': 'Erro inesperado. Tenta novamente.'}, ensure_ascii=False)}\n\n"
             return
 
-        # Send done event
-        yield f"data: {json.dumps({'type': 'done'}, ensure_ascii=False)}\n\n"
+        # Send done event with actions
+        yield f"data: {json.dumps({'type': 'done', 'actions': actions}, ensure_ascii=False)}\n\n"
 
     return StreamingResponse(
         event_generator(),
