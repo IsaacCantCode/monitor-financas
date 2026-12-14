@@ -14,6 +14,28 @@ Aplicação web de gestão de finanças pessoais com extração automática de d
 
 ---
 
+## 🌐 Deploy em Produção (Render + Neon)
+
+| Serviço | URL | Notas |
+|---|---|---|
+| **Frontend** | https://monitor-frontend-bajr.onrender.com | Next.js 16 no Render Free tier |
+| **Backend API** | https://monitor-backend-4wl0.onrender.com | FastAPI no Render Free tier |
+| **API Docs (Swagger)** | https://monitor-backend-4wl0.onrender.com/docs | OpenAPI/Swagger UI |
+| **Base de Dados** | Neon PostgreSQL | Serverless Postgres |
+
+> **⚠️ Cold Start**: O Render Free tier hiberna serviços após 15 min de inatividade. O primeiro pedido pode demorar **~60-90 segundos** para "acordar" o serviço. Pedidos subsequentes são rápidos.
+
+### Credenciais Demo (para portefólio)
+
+```
+Email: demo@monitor.pt
+Password: demo12345
+```
+
+Dados pré-carregados: 3 contas, 3 rendimentos, ~39 despesas, 3 despesas fixas recorrentes.
+
+---
+
 ## Overview
 
 O **Monitor de Finanças** permite:
