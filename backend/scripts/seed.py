@@ -257,10 +257,15 @@ def seed_despesas(conn, user_id, account_ids):
 
 def seed_despesas_fixas(conn, user_id):
     """Cria despesas fixas/recorrentes."""
+    from datetime import date, timedelta
+
+    # start_date = 3 meses atrás para dar histórico
+    start_date = date.today() - timedelta(days=90)
+
     fixed_expenses = [
-        {"merchant": "Renda", "amount": 750.00, "frequency": "mensal", "category": "Outros"},
-        {"merchant": "Ginásio", "amount": 30.00, "frequency": "mensal", "category": "Saúde"},
-        {"merchant": "Seguro Carro", "amount": 480.00, "frequency": "anual", "category": "Transporte"},
+        {"merchant": "Renda", "amount": 750.00, "frequency": "mensal", "category": "Outros", "start_date": start_date},
+        {"merchant": "Ginásio", "amount": 30.00, "frequency": "mensal", "category": "Saúde", "start_date": start_date},
+        {"merchant": "Seguro Carro", "amount": 480.00, "frequency": "anual", "category": "Transporte", "start_date": start_date},
     ]
 
     existing = conn.execute(
@@ -275,8 +280,8 @@ def seed_despesas_fixas(conn, user_id):
     for fe in fixed_expenses:
         conn.execute(
             text("""
-                INSERT INTO recurring_expenses (user_id, merchant, amount, currency, frequency, category, active)
-                VALUES (:u, :m, :a, :c, :f, :cat, true)
+                INSERT INTO recurring_expenses (user_id, merchant, amount, currency, frequency, category, start_date, active)
+                VALUES (:u, :m, :a, :c, :f, :cat, :sd, true)
             """),
             {
                 "u": user_id,
@@ -284,7 +289,8 @@ def seed_despesas_fixas(conn, user_id):
                 "a": fe["amount"],
                 "c": "EUR",
                 "f": fe["frequency"],
-                "cat": fe["category"]
+                "cat": fe["category"],
+                "sd": fe["start_date"]
             }
         )
         print(f"  ✓ Despesa fixa: {fe['merchant']} - {fe['amount']}€ ({fe['frequency']})")
