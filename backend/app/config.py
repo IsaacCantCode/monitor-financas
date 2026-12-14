@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     # Environment
     environment: str = "development"  # development, production
 
+    # Admin seed endpoint
+    seed_token: str = ""
+
     @property
     def cors_origin_list(self) -> list[str]:
         # CORS: lista separada por vírgulas, ex. "http://localhost:3000,https://app.vercel.app"
