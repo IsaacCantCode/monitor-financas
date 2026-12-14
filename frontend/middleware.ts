@@ -13,9 +13,9 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // Se tem token e está a tentar aceder a login/register -> redirect para home
+  // Se tem token e está a tentar aceder a login/register -> redirect para dashboard
   if (token && isPublic) {
-    return NextResponse.redirect(new URL("/", request.url));
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return NextResponse.next();
