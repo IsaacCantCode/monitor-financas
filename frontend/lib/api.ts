@@ -5,7 +5,9 @@ const USE_PROXY = process.env.NODE_ENV === "production" || process.env.NEXT_PUBL
 
 function getApiPath(path: string): string {
   if (USE_PROXY) {
-    return `/api/proxy${path}`;
+    // Remove /api prefix since proxy already adds it
+    const cleanPath = path.startsWith("/api") ? path.slice(4) : path;
+    return `/api/proxy${cleanPath}`;
   }
   return `${API_URL}${path}`;
 }
