@@ -1,5 +1,14 @@
 // Cliente HTTP centralizado: todas as chamadas à API passam por aqui
+// Em produção, usa proxy via /api/proxy/* para enviar cookie do domínio do frontend
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const USE_PROXY = process.env.NODE_ENV === "production" || process.env.NEXT_PUBLIC_USE_PROXY === "true";
+
+function getApiPath(path: string): string {
+  if (USE_PROXY) {
+    return `/api/proxy${path}`;
+  }
+  return `${API_URL}${path}`;
+}
 
 export type Expense = {
   id: string;
@@ -182,7 +191,7 @@ export async function updatePassword(data: PasswordUpdateData): Promise<void> {
 
 // Wrapper com credentials: 'include' para enviar/receber cookie httpOnly
 async function apiFetch(path: string, options: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(getApiPath(path), {
     ...options,
     credentials: "include",
     headers: {
@@ -243,7 +252,7 @@ export async function login(email: string, password: string): Promise<TokenWithU
 }
 
 export async function logout(): Promise<void> {
-  await fetch(`${API_URL}/api/auth/logout`, {
+  await fetch("/api/auth/logout", {
     method: "POST",
     credentials: "include",
   });
@@ -306,7 +315,7 @@ export function exportarDespesasCSV(filtros: ExpenseFilters = {}): Promise<Blob>
   if (filtros.source) params.set("source", filtros.source);
   if (filtros.account_id) params.set("account_id", filtros.account_id);
 
-  return fetch(`${API_URL}/api/expenses/export?${params.toString()}`, {
+  return fetch(getApiPath(`/expenses/export?${params.toString()}`), {
     credentials: "include",
   }).then(async (res) => {
     if (!res.ok) {
