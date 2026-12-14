@@ -54,14 +54,17 @@ def login(
     if row is None or not verify_password(form_data.password, row["password_hash"]):
         raise HTTPException(401, "Credenciais inválidas")
 
+    if row is None or not verify_password(form_data.password, row["password_hash"]):
+        raise HTTPException(401, "Credenciais inválidas")
+
     token = create_access_token(row["id"])
 
     response.set_cookie(
         key="token",
         value=token,
         httponly=True,
-        samesite="lax",
-        secure=False,  # True em produção (HTTPS)
+        samesite=settings.cookie_samesite,
+        secure=settings.cookie_secure,
         max_age=settings.jwt_expire_minutes * 60,
         path="/",
     )
@@ -84,8 +87,8 @@ def logout():
         key="token",
         path="/",
         httponly=True,
-        samesite="lax",
-        secure=False,
+        samesite=settings.cookie_samesite,
+        secure=settings.cookie_secure,
     )
     return response
 

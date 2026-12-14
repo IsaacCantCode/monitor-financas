@@ -5,11 +5,15 @@ Idempotente: pode correr múltiplas vezes sem duplicar dados.
 """
 
 import os
+import sys
 import random
 from datetime import date, timedelta
 from decimal import Decimal
 from sqlalchemy import create_engine, text
 from passlib.context import CryptContext
+
+# Ensure app module is importable
+sys.path.insert(0, '/app')
 
 # Carregar configuração
 from app.config import settings
@@ -102,7 +106,7 @@ def get_or_create_accounts(conn, user_id):
     accounts_data = [
         {"name": "Conta Corrente", "type": "corrente", "balance_inicial": 2500.00, "is_asset": True},
         {"name": "Poupança", "type": "poupanca", "balance_inicial": 5000.00, "is_asset": True},
-        {"name": "Cartão de Crédito", "type": "credito", "balance_inicial": 0.00, "is_asset": False},
+        {"name": "Cartão de Crédito", "type": "credito", "balance_inicial": -500.0, "is_asset": False},
     ]
 
     account_ids = {}
@@ -160,12 +164,11 @@ def seed_rendimentos(conn, user_id, account_ids):
 
         conn.execute(
             text("""
-                INSERT INTO incomes (user_id, description, source, amount, currency, frequency, income_date, category, account_id)
-                VALUES (:u, :desc, :s, :a, :c, :f, :d, :cat, :acc)
+                INSERT INTO incomes (user_id, source, amount, currency, frequency, income_date, category, account_id)
+                VALUES (:u, :s, :a, :c, :f, :d, :cat, :acc)
             """),
             {
                 "u": user_id,
-                "desc": "Salário",
                 "s": "manual",
                 "a": 2200.00,
                 "c": "EUR",

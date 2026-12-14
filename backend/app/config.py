@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     groq_api_key: str = ""
-    database_url: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/monitor"
+    database_url: str = "postgresql+psycopg2://monitor:monitor@localhost:5432/monitor_financas"
     max_upload_mb: int = 5
     cors_origins: str = "http://localhost:3000,http://localhost:3001"
     llm_base_url: str = "https://api.groq.com/openai/v1"
@@ -18,10 +18,25 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440  # 24 horas
 
+    # Environment
+    environment: str = "development"  # development, production
+
     @property
     def cors_origin_list(self) -> list[str]:
         # CORS: lista separada por vírgulas, ex. "http://localhost:3000,https://app.vercel.app"
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.lower() == "production"
+
+    @property
+    def cookie_secure(self) -> bool:
+        return self.is_production
+
+    @property
+    def cookie_samesite(self) -> str:
+        return "none" if self.is_production else "lax"
 
 
 settings = Settings()

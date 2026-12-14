@@ -4,11 +4,13 @@ Aplicação web de gestão de finanças pessoais com extração automática de d
 
 **Trabalho de Engenharia de Software II**
 
-![CI](https://github.com/USER/monitor-financas/actions/workflows/test.yml/badge.svg)
+![CI](https://github.com/IsaacCantCode/monitor-financas/actions/workflows/test.yml/badge.svg)
 ![Next.js](https://img.shields.io/badge/Next.js-16.4-black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-green)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-14-blue)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-38B2AC)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED)
+![License](https://img.shields.io/badge/License-Academic-lightgrey)
 
 ---
 
@@ -30,19 +32,23 @@ O **Monitor de Finanças** permite:
 
 ## Screenshots
 
-| Dashboard | Registar Despesa |
+| Dashboard (Desktop) | Dashboard (Mobile) |
 |:---:|:---:|
-| ![Dashboard](docs/screenshots/dashboard.png) | ![Registar](docs/screenshots/registar.png) |
+| ![Dashboard](docs/screenshots/03-dashboard-desktop.png) | ![Dashboard Mobile](docs/screenshots/04-dashboard-mobile.png) |
+
+| Login | Registo |
+|:---:|:---:|
+| ![Login](docs/screenshots/01-login.png) | ![Registo](docs/screenshots/02-register.png) |
 
 | Contas & Património | Rendimentos |
 |:---:|:---:|
-| ![Contas](docs/screenshots/contas.png) | ![Rendimentos](docs/screenshots/rendimentos.png) |
+| ![Contas](docs/screenshots/07-contas.png) | ![Rendimentos](docs/screenshots/06-rendimentos.png) |
 
-| Despesas Fixas | Login |
-|:---:|:---:|
-| ![Despesas Fixas](docs/screenshots/despesas-fixas.png) | ![Login](docs/screenshots/login.png) |
+| Despesas Fixas |
+|:---:|
+| ![Despesas Fixas](docs/screenshots/08-despesas-fixas.png) |
 
-> **Nota**: Adicione os screenshots na pasta `docs/screenshots/` antes de publicar.
+> **Nota**: Screenshots `05-chat.png` (chat assistente) e `09-registar.png` (form de registo de despesa) serão adicionados em breve. Extras disponíveis em `docs/screenshots/_unmatched/`: orçamentos, perfil.
 
 ---
 
@@ -52,12 +58,13 @@ O **Monitor de Finanças** permite:
 |---|---|---|
 | **Frontend** | Next.js (App Router) + TypeScript + Tailwind CSS 4 | 16.4.6 |
 | **Backend** | Python + FastAPI + SQLAlchemy 2.0 (Core) | 3.13 / 0.115 / 2.0 |
-| **Base de Dados** | PostgreSQL | 14 |
+| **Base de Dados** | PostgreSQL | 16 |
 | **IA** | Groq (llama-3.3-70b) via OpenAI-compatible SDK | - |
 | **Auth** | JWT em cookie httpOnly + bcrypt (passlib) | - |
 | **Gráficos** | Recharts (lazy-loaded) | 3.10 |
 | **Testes** | pytest (backend) + build/TypeScript (frontend) | - |
 | **CI/CD** | GitHub Actions | - |
+| **Containerização** | Docker + Docker Compose (multi-stage builds) | - |
 
 ---
 
@@ -68,7 +75,7 @@ flowchart LR
   U[Utilizador] -->|Browser| FE[Next.js 16<br/>localhost:3000]
   FE -->|apiFetch<br/>credentials: include| BE[FastAPI<br/>localhost:8000]
   BE -->|JWT cookie| AUTH[Auth<br/>bcrypt + JWT]
-  BE -->|SQLAlchemy Core| DB[(PostgreSQL 14)]
+  BE -->|SQLAlchemy Core| DB[(PostgreSQL 16)]
   BE -->|OpenAI SDK| AI[Groq<br/>llama-3.3-70b]
   BE -->|fallback| FB[Sugestões<br/>determinísticas]
 ```
@@ -88,13 +95,13 @@ flowchart LR
 ### Pré-requisitos
 
 - Docker + Docker Compose (recomendado)
-- OU: Node.js 20+, Python 3.13+, PostgreSQL 14+
+- OU: Node.js 20+, Python 3.13+, PostgreSQL 16+
 
-### Com Docker (Recomendado)
+### Com Docker (Desenvolvimento / Demo Rápido)
 
 ```bash
 # Clonar
-git clone https://github.com/USER/monitor-financas.git
+git clone https://github.com/IsaacCantCode/monitor-financas.git
 cd monitor-financas
 
 # Subir stack completa (frontend + backend + postgres)
@@ -102,10 +109,39 @@ docker compose up -d --build
 
 # Aceder
 # Frontend: http://localhost:3000
-# Backend API: http://localhost:8000/docs
-# Seed demo data (opcional):
-docker compose exec backend python scripts/seed.py
+# Backend API (Swagger): http://localhost:8000/docs
+# Health check: http://localhost:8000/api/health
+
+# Seed demo data (opcional - usa perfil 'seed'):
+docker compose --profile seed run --rm seed
 ```
+
+### Com Docker (Produção)
+
+```bash
+# 1. Preparar .env de produção
+cp .env.example .env
+# Editar obrigatoriamente:
+#   ENVIRONMENT=production
+#   JWT_SECRET=<openssl rand -hex 32>
+#   GROQ_API_KEY=<chave real do console.groq.com>
+#   CORS_ORIGINS=https://seu-dominio.com
+#   POSTGRES_PASSWORD=<password forte>
+#   NEXT_PUBLIC_API_URL=https://api.seu-dominio.com
+
+# 2. Subir stack
+docker compose -f docker-compose.yml up -d --build
+
+# 3. Seed (se necessário - primeira vez)
+docker compose --profile seed run --rm seed
+```
+
+> **⚠️ Importante para Produção**:
+> - `ENVIRONMENT=production` ativa cookies `Secure; SameSite=None` — **requer HTTPS**
+> - `CORS_ORIGINS` deve incluir exatamente o domínio do frontend (ex: `https://app.seu-dominio.com`)
+> - `JWT_SECRET` deve ser único e forte (`openssl rand -hex 32`)
+> - Use reverse proxy (nginx/Traefik) com TLS termination antes do container
+> - `NEXT_PUBLIC_API_URL` deve apontar para a URL pública da API (ex: `https://api.seu-dominio.com`)
 
 ### Desenvolvimento Local (Sem Docker)
 
@@ -119,7 +155,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env  # Editar DATABASE_URL, JWT_SECRET, GROQ_API_KEY
-alembic upgrade head  # Se usar migrations
+# alembic upgrade head  # Se usar migrations
 python scripts/seed.py
 
 uvicorn app.main:app --reload --port 8000
@@ -184,6 +220,46 @@ monitor-financas/
 
 ---
 
+## Docker Architecture
+
+### Serviços (docker-compose.yml)
+
+| Serviço | Imagem/Base | Porta | Descrição |
+|---|---|---|---|
+| `db` | `postgres:16-alpine` | 5432 | PostgreSQL com initdb (migrações SQL em `backend/sql/`) |
+| `backend` | Multi-stage (Python 3.13-slim) | 8000 | FastAPI + Uvicorn, healthcheck via `/api/health` |
+| `frontend` | Multi-stage (Node 20-alpine) | 3000 | Next.js standalone output, non-root user |
+| `seed` | Mesmo que backend | — | Perfil opcional, executa `scripts/seed.py` |
+
+### Detalhes de Build
+
+**Backend (3 stages):**
+1. `builder` — Instala dependências em `/app/.local` via pip `--prefix`
+2. `runtime` — Copia `/app/.local` → `/usr/local`, código em `/app`, user `appuser`
+3. `CMD` — `uvicorn app.main:app --host 0.0.0.0 --port 8000`
+
+**Frontend (3 stages):**
+1. `deps` — `npm ci` (cache de lockfile)
+2. `builder` — `npm run build` (output: `standalone`)
+3. `runner` — Copia `.next/standalone` + `.next/static`, user `nextjs`, `CMD ["node", "server.js"]`
+
+### Health Checks
+
+- **db**: `pg_isready -U ${POSTGRES_USER}`
+- **backend**: `curl -f http://localhost:8000/api/health`
+- **frontend**: Processo Node.js ativo (standalone server)
+
+### Volumes Persistentes
+
+- `postgres_data` — Dados PostgreSQL (`/var/lib/postgresql/data`)
+- Migrações SQL: `./backend/sql` → `/docker-entrypoint-initdb.d` (read-only, executa na 1ª criação)
+
+### Perfis (Profiles)
+
+- `seed` — Serviço de seed (não sobe por defeito): `docker compose --profile seed run --rm seed`
+
+---
+
 ## API Endpoints
 
 ### Auth (`/api/auth`)
@@ -219,18 +295,23 @@ monitor-financas/
 ## Seed Data (Demo)
 
 ```bash
+# Via Docker (recomendado)
+docker compose --profile seed run --rm seed
+
+# Ou localmente
 cd backend
 source .venv/bin/activate
 PYTHONPATH=. python scripts/seed.py
 ```
 
 Cria utilizador `demo@monitor.pt` / `demo12345` com:
-- 3 contas (Corrente 2500€, Poupança 5000€, Crédito 0€)
-- 3 rendimentos mensais (2200€ cada, últimos 3 meses)
-- 35-40 despesas realistas distribuídas por 6 categorias
-- 3 despesas fixas (Renda 750€, Ginásio 30€, Seguro 480€/ano)
+- **3 contas**: Corrente (2500€, asset), Poupança (5000€, asset), Cartão de Crédito (-500€, liability)
+- **3 rendimentos mensais** (2200€ cada, últimos 3 meses, fonte: manual)
+- **35-40 despesas** realistas distribuídas por 6 categorias (Alimentação, Transporte, Lazer, Saúde, Compras, Outros)
+- **3 despesas fixas recorrentes**: Renda (750€/mês), Ginásio (30€/mês), Seguro Carro (480€/ano)
 
 > **Idempotente**: corre quantas vezes quiser sem duplicar.
+> **Dados realistas**: Merchants portugueses (Pingo Doce, Galp, Uber, Netflix, Farmácia Portuguesa, Zara, etc.), valores por categoria, notas aleatórias.
 
 ---
 
@@ -302,18 +383,77 @@ npm run lint    # ESLint
 
 ## Variáveis de Ambiente
 
-### Backend (`.env`)
-```env
-DATABASE_URL=postgresql://user:pass@localhost:5432/monitor_financas
-JWT_SECRET=super-secret-change-in-production
-JWT_ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=60
-GROQ_API_KEY=gsk_xxxxxxxxxxxxxxxxxxxxxxxx
-CORS_ORIGINS=http://localhost:3000
-```
+Todas as variáveis são definidas no ficheiro `.env` na raiz do projeto (copie de `.env.example`).
 
-### Frontend (`.env.local`)
+### Backend & Database
+
+| Variável | Descrição | Exemplo Desenvolvimento | Exemplo Produção | Obrigatória |
+|---|---|---|---|---|
+| `POSTGRES_USER` | Utilizador PostgreSQL | `monitor` | `monitor` | Sim |
+| `POSTGRES_PASSWORD` | Password PostgreSQL | `muda_isto_em_producao` | `<forte-aleatoria>` | Sim |
+| `POSTGRES_DB` | Nome da base de dados | `monitor_financas` | `monitor_financas` | Sim |
+| `JWT_SECRET` | Chave secreta JWT (openssl rand -hex 32) | `gera_com_openssl_rand_hex_32` | `<64-caracteres-hex>` | **Sim** |
+| `JWT_ALGORITHM` | Algoritmo JWT | `HS256` | `HS256` | Sim |
+| `JWT_EXPIRE_MINUTES` | Expiração token (minutos) | `1440` | `1440` | Sim |
+| `GROQ_API_KEY` | Chave API Groq (console.groq.com) | `gsk_...` | `gsk_...` | Sim* |
+| `CORS_ORIGINS` | Origens permitidas (vírgula-separadas) | `http://localhost:3000` | `https://app.seu-dominio.com` | Sim |
+| `ENVIRONMENT` | Modo: `development` ou `production` | `development` | `production` | Sim |
+
+* `GROQ_API_KEY` é opcional se não usar funcionalidades de IA (chat, extração de talões).
+
+### Frontend (build-time via `docker-compose.yml` args)
+
+| Variável | Descrição | Exemplo Desenvolvimento | Exemplo Produção |
+|---|---|---|---|
+| `NEXT_PUBLIC_API_URL` | URL pública da API (usada no browser) | `http://localhost:8000` | `https://api.seu-dominio.com` |
+
+> **Nota**: `NEXT_PUBLIC_API_URL` é injetada no build do Next.js via `docker-compose.yml` (arg de build). Em desenvolvimento local, use `.env.local` no frontend.
+
+### Ficheiro `.env.example` completo
+
 ```env
+# =============================================================================
+# Monitor de Finanças - Variáveis de Ambiente
+# Copie este ficheiro para .env e preencha os valores
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Base de Dados PostgreSQL
+# -----------------------------------------------------------------------------
+POSTGRES_USER=monitor
+POSTGRES_PASSWORD=muda_isto_em_producao
+POSTGRES_DB=monitor_financas
+
+# -----------------------------------------------------------------------------
+# Autenticação JWT
+# Gere um segredo forte com: openssl rand -hex 32
+# -----------------------------------------------------------------------------
+JWT_SECRET=gera_com_openssl_rand_hex_32
+JWT_ALGORITHM=HS256
+JWT_EXPIRE_MINUTES=1440  # 24 horas
+
+# -----------------------------------------------------------------------------
+# Ambiente (development|production)
+# Em produção: cookies secure=True, samesite=none (requer HTTPS)
+# -----------------------------------------------------------------------------
+ENVIRONMENT=development
+
+# -----------------------------------------------------------------------------
+# IA (Groq - OpenAI compatible)
+# Obtenha a chave em: https://console.groq.com
+# -----------------------------------------------------------------------------
+GROQ_API_KEY=gsk_obtem_em_console.groq.com
+
+# -----------------------------------------------------------------------------
+# CORS - Origens permitidas para chamadas do browser
+# Separe múltiplas origens com vírgula
+# -----------------------------------------------------------------------------
+CORS_ORIGINS=http://localhost:3000
+
+# -----------------------------------------------------------------------------
+# Frontend - URL da API (usado no build do Next.js)
+# Em Docker, use http://backend:8000 para comunicação interna
+# -----------------------------------------------------------------------------
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
