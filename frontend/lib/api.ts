@@ -232,7 +232,7 @@ export async function register(email: string, password: string): Promise<User> {
 
 export async function login(email: string, password: string): Promise<TokenWithUser> {
   const form = new URLSearchParams({ username: email, password });
-  const res = await fetch(`${API_URL}/api/auth/login`, {
+  const res = await fetch("/api/auth/login", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
