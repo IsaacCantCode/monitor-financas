@@ -2,11 +2,12 @@ from typing import Any
 import json
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.ai import AIExtractionError, _get_client
+from app.ai import AIExtractionError, _chat_stream, _get_client
 from app.config import settings
 from app.db import get_db
 from app.deps import get_current_user
@@ -605,3 +606,54 @@ def chat(
         final_content = message.content or "Como posso ajudar?"
 
     return ChatResponse(response=final_content, actions=actions)
+
+
+@router.post("/chat/stream")
+async def chat_stream(
+    request: ChatRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_user),
+):
+    """
+    Streaming chat endpoint using Server-Sent Events (SSE).
+    Returns a stream of tokens as they arrive from the AI.
+    """
+    from app.ai import AIExtractionError
+    user_id = current_user["id"]
+
+    # Convert messages to OpenAI format
+    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages.extend([{"role": m.role, "content": m.content} for m in request.messages])
+
+    print("CHAT STREAM: pedido recebido", flush=True)
+
+    async def event_generator():
+        try:
+            print("CHAT STREAM: a chamar IA (streaming)", flush=True)
+            async for chunk in _chat_stream(messages, tools=TOOLS, tool_choice="auto"):
+                # Send each chunk as SSE
+                yield f"data: {json.dumps({'type': 'token', 'content': chunk}, ensure_ascii=False)}\n\n"
+        except AIExtractionError as exc:
+            # Fallback quando a IA falha
+            print(f"CHAT STREAM: IA falhou: {exc}", flush=True)
+            user_msg = request.messages[-1].content if request.messages else ""
+            fallback_resp, fallback_actions = _fallback_chat_response(user_msg, db, user_id)
+            yield f"data: {json.dumps({'type': 'done', 'response': fallback_resp, 'actions': fallback_actions}, ensure_ascii=False)}\n\n"
+            return
+        except Exception as exc:
+            print(f"CHAT STREAM: erro inesperado: {exc}", flush=True)
+            yield f"data: {json.dumps({'type': 'error', 'content': 'Erro inesperado. Tenta novamente.'}, ensure_ascii=False)}\n\n"
+            return
+
+        # Send done event
+        yield f"data: {json.dumps({'type': 'done'}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",  # Disable nginx buffering
+        },
+    )

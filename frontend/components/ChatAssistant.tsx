@@ -19,6 +19,13 @@ interface ChatResponse {
   actions: ChatAction[];
 }
 
+interface StreamEvent {
+  type: "token" | "done" | "error";
+  content?: string;
+  response?: string;
+  actions?: ChatAction[];
+}
+
 export default function ChatAssistant() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -45,28 +52,93 @@ export default function ChatAssistant() {
     setLoading(true);
     setMessages((prev) => [...prev, { role: "user", content: userMsg }]);
 
-    // AbortController com timeout de 35s (backend tem 30s, damos margem)
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 35000);
+    // Add a placeholder for the streaming response
+    const assistantMsgIndex = messages.length;
+    setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}/api/chat`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}/api/chat/stream`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: [{ role: "user", content: userMsg }], periodo }),
-        signal: controller.signal,
         credentials: "include",
       });
-      clearTimeout(timeoutId);
-      const data: ChatResponse = await res.json();
-      setMessages((prev) => [...prev, { role: "assistant", content: data.response }]);
-    } catch (err) {
-      clearTimeout(timeoutId);
-      if (err instanceof DOMException && err.name === "AbortError") {
-        setMessages((prev) => [...prev, { role: "assistant", content: "A pedido demorou demasiado. Tenta novamente." }]);
-      } else {
-        setMessages((prev) => [...prev, { role: "assistant", content: "Erro de ligação. Tenta novamente." }]);
+
+      if (!res.ok || !res.body) {
+        throw new Error(`HTTP ${res.status}`);
       }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+
+        for (const line of lines) {
+          if (line.startsWith("data: ")) {
+            try {
+              const event: StreamEvent = JSON.parse(line.slice(6));
+              if (event.type === "token" && event.content) {
+                // Append token to the assistant message
+                setMessages((prev) => {
+                  const next = [...prev];
+                  next[assistantMsgIndex] = {
+                    ...next[assistantMsgIndex],
+                    content: next[assistantMsgIndex].content + event.content!,
+                  };
+                  return next;
+                });
+              } else if (event.type === "done") {
+                if (event.response) {
+                  // Fallback response (non-streaming)
+                  setMessages((prev) => {
+                    const next = [...prev];
+                    next[assistantMsgIndex] = {
+                      ...next[assistantMsgIndex],
+                      content: event.response!,
+                    };
+                    return next;
+                  });
+                }
+                // Streaming complete - nothing more to do
+                setLoading(false);
+                return;
+              } else if (event.type === "error" && event.content) {
+                setMessages((prev) => {
+                  const next = [...prev];
+                  next[assistantMsgIndex] = {
+                    ...next[assistantMsgIndex],
+                    content: event.content!,
+                  };
+                  return next;
+                });
+                setLoading(false);
+                return;
+              }
+            } catch {
+              // Ignore parse errors for incomplete lines
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Chat stream error:", err);
+      setMessages((prev) => {
+        const next = [...prev];
+        next[assistantMsgIndex] = {
+          ...next[assistantMsgIndex],
+          content: err instanceof DOMException && err.name === "AbortError"
+            ? "O pedido demorou demasiado. Tenta novamente."
+            : "Erro de ligação. Tenta novamente.",
+        };
+        return next;
+      });
     } finally {
       setLoading(false);
     }

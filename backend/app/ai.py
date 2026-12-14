@@ -1,8 +1,9 @@
 import base64
 import json
 from datetime import date
+from typing import AsyncGenerator
 
-from openai import APIError, OpenAI
+from openai import APIError, AsyncOpenAI, OpenAI
 from pydantic import ValidationError
 
 from app.config import settings
@@ -44,19 +45,33 @@ class AIExtractionError(Exception):
 
 
 _client: OpenAI | None = None
+_async_client: AsyncOpenAI | None = None
 
 
 def _get_client() -> OpenAI:
     # Criado só quando é preciso, para os testes não exigirem chave real
     global _client
     if _client is None:
-        # Timeout de 30s para evitar bloqueio infinito se a Groq não responder
+        # Timeout aumentado para 600s para permitir streaming longo
+        # O modelo gpt-oss-120b usa "reasoning" tokens silenciosos que consomem tempo
         _client = OpenAI(
             api_key=settings.groq_api_key,
             base_url=settings.llm_base_url,
-            timeout=30.0,
+            timeout=600.0,
         )
     return _client
+
+
+def _get_async_client() -> AsyncOpenAI:
+    # Cliente assíncrono para streaming SSE
+    global _async_client
+    if _async_client is None:
+        _async_client = AsyncOpenAI(
+            api_key=settings.groq_api_key,
+            base_url=settings.llm_base_url,
+            timeout=600.0,
+        )
+    return _async_client
 
 
 def _chat_json(messages: list[dict], temperature: float) -> dict:
@@ -75,6 +90,33 @@ def _chat_json(messages: list[dict], temperature: float) -> dict:
         return json.loads(response.choices[0].message.content or "{}")
     except json.JSONDecodeError as exc:
         raise AIExtractionError("Resposta da IA não é JSON válido") from exc
+
+
+async def _chat_stream(messages: list[dict], tools: list | None = None, tool_choice: str | dict = "auto") -> AsyncGenerator[str, None]:
+    """
+    Chamada à API com streaming SSE.
+    Usa reasoning_effort="none" para evitar tokens de reasoning silenciosos do gpt-oss-120b.
+    """
+    client = _get_async_client()
+    try:
+        kwargs = {
+            "model": settings.llm_model,
+            "messages": messages,
+            "temperature": 0.3,
+            "stream": True,
+            # Desativa reasoning tokens silenciosos do gpt-oss-120b
+            "reasoning_effort": "none",
+        }
+        if tools:
+            kwargs["tools"] = tools
+            kwargs["tool_choice"] = tool_choice
+
+        stream = await client.chat.completions.create(**kwargs)
+        async for chunk in stream:
+            if chunk.choices and chunk.choices[0].delta.content:
+                yield chunk.choices[0].delta.content
+    except APIError as exc:
+        raise AIExtractionError("O serviço de IA não respondeu. Tenta novamente daqui a pouco.") from exc
 
 
 def _to_expense(data: dict) -> ExpenseExtract:
