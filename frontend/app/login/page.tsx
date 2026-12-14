@@ -21,8 +21,8 @@ export default function LoginPage() {
     try {
       const result = await login(email, password);
       saveUser(result.user);
-      router.push("/dashboard");
       router.refresh();
+      router.push("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Credenciais inválidas");
     } finally {
