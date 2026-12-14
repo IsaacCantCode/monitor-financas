@@ -15,8 +15,14 @@ export async function POST(request: NextRequest) {
 
   const response = NextResponse.json({}, { status: backendRes.status });
 
-  // Delete cookie on frontend domain
-  response.cookies.set("token", "", { path: "/", maxAge: 0 });
+  // Delete cookie on frontend domain — MUST match login attributes exactly
+  response.cookies.set("token", "", {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
 
   return response;
 }
