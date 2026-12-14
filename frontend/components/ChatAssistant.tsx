@@ -52,7 +52,12 @@ export default function ChatAssistant() {
     setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
 
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"}/api/chat/stream`, {
+      // Use proxy in production, direct backend in development
+      const isProduction = process.env.NODE_ENV === "production";
+      const baseUrl = isProduction ? "" : (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000");
+      const endpoint = isProduction ? "/api/proxy/chat/stream" : "/api/chat/stream";
+
+      const res = await fetch(`${baseUrl}${endpoint}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: [{ role: "user", content: userMsg }], periodo }),

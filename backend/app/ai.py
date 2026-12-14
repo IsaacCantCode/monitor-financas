@@ -95,7 +95,7 @@ def _chat_json(messages: list[dict], temperature: float) -> dict:
 async def _chat_stream(messages: list[dict], tools: list | None = None, tool_choice: str | dict = "auto") -> AsyncGenerator[str, None]:
     """
     Chamada à API com streaming SSE.
-    Usa reasoning_effort="none" para evitar tokens de reasoning silenciosos do gpt-oss-120b.
+    Usa reasoning_effort="low" (Groq só aceita low/medium/high).
     """
     client = _get_async_client()
     try:
@@ -104,8 +104,8 @@ async def _chat_stream(messages: list[dict], tools: list | None = None, tool_cho
             "messages": messages,
             "temperature": 0.3,
             "stream": True,
-            # Desativa reasoning tokens silenciosos do gpt-oss-120b
-            "reasoning_effort": "none",
+            # Groq só aceita low/medium/high para reasoning_effort
+            "reasoning_effort": "low",
         }
         if tools:
             kwargs["tools"] = tools

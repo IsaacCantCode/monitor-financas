@@ -22,12 +22,25 @@ async function proxy(request: NextRequest, path: string[]) {
     redirect: "manual",
   });
 
+  // For streaming responses (SSE), pass through the body and headers
+  const contentType = backendRes.headers.get("Content-Type") || "";
+  const isSSE = contentType.includes("text/event-stream");
+
+  const responseHeaders: Record<string, string> = {
+    "Content-Type": contentType || "application/json",
+  };
+
+  if (isSSE) {
+    // Disable buffering for SSE
+    responseHeaders["Cache-Control"] = "no-cache, no-transform";
+    responseHeaders["X-Accel-Buffering"] = "no";
+    responseHeaders["Connection"] = "keep-alive";
+  }
+
   const response = new NextResponse(backendRes.body, {
     status: backendRes.status,
     statusText: backendRes.statusText,
-    headers: {
-      "Content-Type": backendRes.headers.get("Content-Type") || "application/json",
-    },
+    headers: responseHeaders,
   });
 
   return response;

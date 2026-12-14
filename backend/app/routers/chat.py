@@ -618,6 +618,7 @@ async def chat_stream(
     Streaming chat endpoint using Server-Sent Events (SSE).
     Handles tool calls: first call (non-stream) detects tools, executes them,
     then streams the final response. If no tools, streams the first response.
+    Sends heartbeat comments to prevent idle timeouts.
     """
     from app.ai import AIExtractionError, _chat_stream, _get_client
     user_id = current_user["id"]
@@ -631,10 +632,22 @@ async def chat_stream(
     async def event_generator():
         actions = []
         client = _get_client()
+        last_heartbeat = 0
+
+        async def send_heartbeat():
+            nonlocal last_heartbeat
+            import time
+            now = time.time()
+            if now - last_heartbeat >= 15:  # heartbeat every 15s
+                yield ": heartbeat\n\n"
+                last_heartbeat = now
 
         # First call: detect tool calls (non-streaming for simplicity)
         try:
             print("CHAT STREAM: a chamar IA (1ª chamada para detetar tools)", flush=True)
+            # Send initial heartbeat
+            yield ": connected\n\n"
+            last_heartbeat = 0
             response = client.chat.completions.create(
                 model=settings.llm_model,
                 messages=messages,
@@ -660,6 +673,9 @@ async def chat_stream(
 
                 if func_name in TOOL_FUNCTIONS:
                     try:
+                        # Send heartbeat during tool execution
+                        async for hb in send_heartbeat():
+                            yield hb
                         result = TOOL_FUNCTIONS[func_name](db, user_id, **args)
                         actions.append({"tool": func_name, "args": args, "result": result})
 
@@ -681,6 +697,8 @@ async def chat_stream(
             try:
                 print("CHAT STREAM: a chamar IA (streaming follow-up após tools)", flush=True)
                 async for chunk in _chat_stream(messages):
+                    async for hb in send_heartbeat():
+                        yield hb
                     yield f"data: {json.dumps({'type': 'token', 'content': chunk}, ensure_ascii=False)}\n\n"
             except AIExtractionError as exc:
                 print(f"CHAT STREAM: IA falhou no streaming follow-up: {exc}", flush=True)
@@ -697,6 +715,8 @@ async def chat_stream(
                 content = message.content
                 chunk_size = 20  # characters per chunk
                 for i in range(0, len(content), chunk_size):
+                    async for hb in send_heartbeat():
+                        yield hb
                     chunk = content[i:i+chunk_size]
                     yield f"data: {json.dumps({'type': 'token', 'content': chunk}, ensure_ascii=False)}\n\n"
                     # Small delay to simulate streaming
